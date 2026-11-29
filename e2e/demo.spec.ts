@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { receiptPhoto, reviewPhoto } from './receipt-fixture'
 
 test('la demo móvil guarda el menú personal, las compras y el historial', async ({ page }) => {
   await page.goto('./')
@@ -77,4 +78,47 @@ test('el tema funciona aunque el navegador bloquee el almacenamiento', async ({ 
   await expect(page.getByText('Modo demo', { exact: true })).toBeVisible()
   await page.getByRole('button', { name:'Activar modo oscuro' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('OCR real de foto, revisión, deduplicación y consumo de inventario', async ({ page }) => {
+  test.setTimeout(120000)
+  await page.goto('./')
+  const date = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE',{ timeZone:'America/Costa_Rica' }).format(new Date()))
+  const photo = await receiptPhoto(page,date)
+  await page.getByRole('button',{name:'Compras',exact:true}).click()
+  await page.getByRole('button',{name:'Escanear factura'}).click()
+  await page.getByLabel('Cargar foto o PDF').setInputFiles(photo)
+  await reviewPhoto(page,date)
+  await page.getByLabel('Revisé los importes y los campos pendientes').check()
+  await page.getByRole('button',{name:'Confirmar factura'}).click()
+  await expect(page.getByText(/Factura confirmada/)).toBeVisible()
+  await page.getByLabel('Cargar foto o PDF').setInputFiles(photo)
+  await reviewPhoto(page,date)
+  await page.getByLabel('Revisé los importes y los campos pendientes').check()
+  await page.getByRole('button',{name:'Confirmar factura'}).click()
+  await expect(page.getByText('Ya se registró esta factura.')).toBeVisible()
+  await page.getByRole('button',{name:'Descartar revisión'}).click()
+  await page.getByRole('button',{name:'Inventario',exact:true}).click()
+  await page.getByText(/POLLO · 0\.5 kg disponibles/i).click()
+  await page.getByLabel('Consumir en kg').fill('0.2')
+  await page.getByRole('button',{name:'Registrar consumo'}).click()
+  await expect(page.getByText(/POLLO · 0\.3 kg disponibles/i)).toBeVisible()
+})
+
+test('PDF digital extrae campos sin OCR y conserva el formulario editable', async ({ page, context }) => {
+  const sheet = await context.newPage()
+  await sheet.setContent('<main style="font:24px monospace">VERDULERÍA FICTICIA<br>Fecha: 2026-11-29<br>Factura No. 4321<br>TOMATE 2 un x 400,00 800,00<br>TOTAL PAGADO 800,00</main>')
+  const buffer = await sheet.pdf()
+  await sheet.close()
+  await page.goto('./')
+  await page.getByRole('button',{name:'Compras',exact:true}).click()
+  await page.getByRole('button',{name:'Escanear factura'}).click()
+  await page.getByLabel('Cargar foto o PDF').setInputFiles({name:'factura-ficticia.pdf',mimeType:'application/pdf',buffer})
+  await expect(page.getByLabel('Establecimiento')).toHaveValue(/VERDULERÍA FICTICIA/i,{timeout:45000})
+  await expect(page.getByLabel('Producto 1',{exact:true})).toHaveValue('TOMATE')
+  await expect(page.getByLabel('Importe 1',{exact:true})).toHaveValue('800')
+  await expect(page.getByLabel('Total pagado',{exact:true})).toHaveValue('800')
+  await page.getByLabel('Producto 1',{exact:true}).fill('Tomate de prueba')
+  await expect(page.getByLabel('Producto 1',{exact:true})).toHaveValue('Tomate de prueba')
+  await expect(page.getByRole('button',{name:'Confirmar factura'})).toBeDisabled()
 })

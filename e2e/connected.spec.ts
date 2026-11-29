@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { receiptPhoto, reviewPhoto } from './receipt-fixture'
 
 const mailpit = 'http://127.0.0.1:54324/api/v1'
 
@@ -25,6 +26,7 @@ async function login(page: Page, request: APIRequestContext, email: string) {
 }
 
 test('dos sesiones independientes se vinculan y comparten compras y avance', async ({ browser, request, baseURL }) => {
+  test.setTimeout(150000)
   const device = { baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
   const owner = await browser.newContext(device)
   const partner = await browser.newContext(device)
@@ -73,6 +75,28 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await expect(localDraft).toHaveClass(/bought/, { timeout:15000 })
     await expect(localDraft.getByLabel('Cantidad')).toHaveValue('2')
     await expect(localDraft.getByLabel('Precio total ₡')).toHaveValue('450')
+
+    const date = await a.evaluate(() => new Intl.DateTimeFormat('sv-SE',{ timeZone:'America/Costa_Rica' }).format(new Date()))
+    await a.getByRole('button',{name:'Escanear factura'}).click()
+    await a.getByLabel('Cargar foto o PDF').setInputFiles(await receiptPhoto(a,date))
+    await reviewPhoto(a,date)
+    await a.getByLabel('Conservar el original en almacenamiento privado').check()
+    await a.getByLabel('Revisé los importes y los campos pendientes').check()
+    await a.getByRole('button',{name:'Confirmar factura'}).click()
+    await expect(a.getByText('Factura confirmada. Se actualizaron el gasto y el inventario.')).toBeVisible({timeout:20000})
+    await b.getByText(/MERCADO FICTICIO ·/i).click({timeout:20000})
+    const downloaded = b.waitForEvent('download')
+    await b.getByRole('button',{name:'Descargar original'}).click()
+    expect((await downloaded).suggestedFilename()).toBe('factura.png')
+    await b.getByRole('button',{name:'Inventario',exact:true}).click()
+    await b.getByText(/POLLO · 0\.5 kg disponibles/i).click()
+    await b.getByLabel('Consumir en kg').fill('0.2')
+    await b.getByRole('button',{name:'Registrar consumo'}).click()
+    await a.getByRole('button',{name:'Inventario',exact:true}).click()
+    await expect(a.getByText(/POLLO · 0\.3 kg disponibles/i)).toBeVisible({timeout:15000})
+    b.once('dialog',dialog => void dialog.accept())
+    await b.getByRole('button',{name:'Eliminar factura',exact:true}).click()
+    await expect(a.getByText(/POLLO · .*kg disponibles/i)).toHaveCount(0,{timeout:15000})
 
     await b.getByRole('button', { name:'Inicio', exact:true }).click()
     await expect(b.getByRole('progressbar', { name:'En pareja' })).toHaveAttribute('value','1', { timeout:15000 })

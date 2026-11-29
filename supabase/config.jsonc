@@ -13,6 +13,7 @@
     "seed": { "enabled": false }
   },
   "local_smtp": { "enabled": true, "port": 54324 },
+  "storage": { "enabled": true, "file_size_limit": "12MiB" },
   "auth": {
     "enabled": true,
     "site_url": "http://127.0.0.1:4173/fit-pareja/",

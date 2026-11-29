@@ -13,6 +13,12 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
       create role authenticated;
       create role anon;
       create schema auth;
+      create schema storage;
+      create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects (bucket_id text, name text);
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to authenticated;
+      grant select, insert, delete on storage.objects to authenticated;
       create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
       create function auth.uid() returns uuid language sql stable as
         $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -21,6 +27,7 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
         ('${partner}', 'partner@example.test', now()), ('${stranger}', 'stranger@example.test', now());
     `)
     await db.exec(await readFile(new URL('../supabase/migrations/20261129041043_fit_pareja.sql', import.meta.url), 'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261129173331_receipts_inventory.sql', import.meta.url), 'utf8'))
     const identity = async (id: string, role = 'authenticated') => {
       await db.exec('reset role; set role ' + role)
       await db.query("select set_config('request.jwt.claim.sub', $1, false)", [id])
@@ -31,12 +38,20 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
     expect(await call<string>('select public.create_couple() as value')).toBe(couple)
     const oldToken = await call<string>('select public.invite($1) as value', ['partner@example.test'])
     const token = await call<string>('select public.invite($1) as value', ['partner@example.test'])
-    for (const table of shared) await db.query(`insert into public.${table} values ($1, 'record', '{}')`, [couple])
+    const fixture = { identity:'ficticia|2026-11-23|1', fileHash:'a'.repeat(64), lines:[{ id:'pollo', name:'Pollo', category:'Carnes y pescado', weight:0.5 }] }
+    const receipt = JSON.stringify(fixture)
+    for (const table of shared) await db.query(`insert into public.${table} values ($1, 'record', $2)`, [couple, table === 'receipts' ? receipt : '{}'])
+    await expect(db.query("insert into public.receipts values ($1,'duplicate',$2)", [couple,receipt])).rejects.toThrow(/duplicate key/)
+    await expect(db.query("insert into public.receipts values ($1,'duplicate',$2)", [couple,JSON.stringify({ ...fixture, identity:'other' })])).rejects.toThrow(/duplicate key/)
+    await db.query("insert into storage.objects values ('private-receipts',$1)", [couple + '/record'])
     for (const table of personal) await db.query(`insert into public.${table} values ($1, 'record', '{}')`, [owner])
     await db.query("insert into public.activity_checks values ($1, '2026-11-23:meal:0', '{\"done\":true,\"week\":\"2026-11-23\"}')", [owner])
     await identity(stranger)
     await expect(db.query('select public.accept_invite($1)', [token])).rejects.toThrow(/inválida/)
     for (const table of [...shared, ...personal]) expect((await db.query(`select * from public.${table}`)).rows).toEqual([])
+    expect((await db.query("select * from storage.objects")).rows).toEqual([])
+    await expect(db.query("insert into storage.objects values ('private-receipts',$1)", [couple + '/record'])).rejects.toThrow(/row-level security/)
+    await expect(db.query("select public.consume_pantry('record:pollo', .2, false)")).rejects.toThrow(/inválido/)
     await expect(db.query("insert into public.shopping values ($1, 'intrusion', '{}')", [couple])).rejects.toThrow(/row-level security/)
     const unrelated = await call<string>('select public.create_couple() as value')
     expect(unrelated).not.toBe(couple)
@@ -48,6 +63,9 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
     expect(await call<string>('select public.accept_invite($1, true) as value', [token])).toBe(couple)
     for (const table of shared) expect((await db.query(`select * from public.${table}`)).rows).toHaveLength(1)
     for (const table of personal) expect((await db.query(`select * from public.${table}`)).rows).toEqual([])
+    expect((await db.query('select * from storage.objects')).rows).toHaveLength(1)
+    expect(await call("select public.consume_pantry('record:pollo', .2, false) as value")).toEqual({ amount:0.2, empty:false })
+    await expect(db.query("select public.consume_pantry('record:pollo', .31, false)")).rejects.toThrow(/no disponible/)
     expect(await call<number>("select public.partner_progress('2026-11-23') as value")).toBe(1)
     expect(await call<number>("select public.partner_progress('2026-11-30') as value")).toBe(0)
     await db.query("update public.shopping set data = '{\"bought\":true}' where id = 'record'")
@@ -56,6 +74,10 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
     await expect(db.query("select public.invite('another@example.test')")).rejects.toThrow(/completa/)
     await identity(owner)
     expect(await call<boolean>("select (data->>'bought')::boolean as value from public.shopping")).toBe(true)
+    expect(await call("select public.consume_pantry('record:pollo', .1, false, '2026-12-01') as value")).toEqual({ amount:0.3, empty:false, expiry:'2026-12-01' })
+    await db.query("delete from storage.objects where name = $1", [couple + '/record'])
+    await db.query("delete from public.receipts where id = 'record'")
+    expect((await db.query("select * from public.pantry_movements where id = 'record:pollo'")).rows).toEqual([])
     await identity('', 'anon')
     await expect(db.query('select * from public.shopping')).rejects.toThrow(/permission denied/)
     await expect(db.query('select public.create_couple()')).rejects.toThrow(/permission denied/)

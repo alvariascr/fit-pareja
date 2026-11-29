@@ -1,6 +1,7 @@
 import { addDays, defaultProfile, defaultSettings, demoUsers, personal, shared, templateForWeek, type Data, type Table } from './domain'
 import { checklist, templateMeal, templateWorkout } from './catalog'
 import type { Storage } from './storage'
+import { getLots } from './receipt-domain'
 
 export function workspace(store: Storage, user: string, couple: string | null, week: string, date: string, seats: number) {
   const { rows } = store
@@ -8,7 +9,7 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   function own<K extends Table>(table: K, id: string): Data[K] | undefined {
     return rows[table].find(row => row.scope === scopeFor(table) && row.id === id)?.data as Data[K] | undefined
   }
-  function saveMany<K extends Table>(table: K, items: { id: string; data: Data[K] }[], mode?: 'insert-only') {
+  function saveMany<K extends Table>(table: K, items: { id: string; data: Data[K] }[], mode?: 'insert-only' | 'insert') {
     const scope = scopeFor(table)
     return scope ? store.write(table, items.map(item => ({ ...item, scope })), mode) : Promise.resolve(false)
   }
@@ -30,8 +31,11 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   const partnerProfile = couple === 'demo' ? rows.profiles.find(row => row.scope === partnerId)?.data : undefined
   const partnerIds = checklist(template, week, partnerProfile, workout)
   const partnerDone = couple === 'demo' ? rows.activity_checks.filter(row => row.scope === partnerId && partnerIds.includes(row.id) && row.data.done).length : store.otherDone
+  const receipts = rows.receipts.filter(row => row.scope === couple)
+  const stock = rows.pantry_stock.filter(row => row.scope === couple)
+  const lots = getLots(receipts, stock, rows.pantry_movements.filter(row => row.scope === couple))
   return {
-    rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, remove, done,
+    rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, remove, done, receipts, stock, lots,
     mark: (id: string, value: boolean) => save('activity_checks', id, { done: value, week }),
     meal: (day: number, slot: number) => own('meals', addDays(week, day) + ':meal:' + slot)?.recipe ?? templateMeal(template, day, slot),
     workout,

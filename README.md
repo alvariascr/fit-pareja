@@ -21,6 +21,18 @@ Abre la dirección de Vite con la ruta `/fit-pareja/`. Sin variables de Supabase
 - En **Fuerza**, registra series, repeticiones, cargas y cumplimiento. En **Ajustes**, si registras restricciones, selecciona únicamente los ejercicios autorizados para tu condición.
 - En **Ajustes**, la exportación reúne tus registros y los de tu pareja que son compartidos. El archivo descargado puede contener información personal.
 
+## Escanear facturas e inventario
+
+1. En **Compras → Escanear factura**, toma una foto o carga una imagen JPG, PNG o WebP, o un PDF. El límite es 12 MB y 12 páginas por PDF.
+2. Revisa los datos extraídos, corrige importes y categorías y completa la unidad y cantidad o el peso de los alimentos. Usa **Ver texto extraído** para contrastar valores. Elige si los importes por fila ya incluyen impuestos y descuentos. La conciliación muestra las diferencias antes de confirmar.
+3. Confirma la factura para actualizar el gasto de la semana, los lotes y el historial de precios. El sistema compara archivo, comercio, fecha y número de factura. Si falta el número, compara comercio, fecha y total. Una compra que ya figura como pagada en la lista manual debe conservar su importe en un solo lugar.
+4. En **Inventario**, registra lo que ya tienes, cantidades consumidas, lotes agotados y fechas de conservación. En **Menú**, revisa sugerencias y aplica la receta elegida a una comida de la semana. Las sugerencias priorizan existencias compatibles, perecederos, preferencias y objetivos de proteína o fibra cuando están indicados. Las porciones y costos son orientativos y dependen de las unidades y precios disponibles.
+5. En **Precios**, elige un producto y una base comparable. Se muestran variación, mínimo y promedio. Los impuestos y descuentos globales sin asignación por producto se muestran aparte en el presupuesto. Las bebidas tienen su propio total.
+
+PDF.js extrae las capas de texto y renderiza páginas escaneadas para Tesseract.js. El modelo en español se sirve con la app y el análisis se ejecuta en el dispositivo. La primera carga de los recursos de escaneo requiere conexión. Una foto borrosa, un PDF protegido o un formato irregular puede requerir completar campos manualmente. La cámara depende del selector de archivos del navegador. La opción de IA externa se evaluó para formatos complejos y queda fuera de esta versión. Requeriría una función autenticada, consentimiento para enviar el documento y un presupuesto por uso. Este procesamiento no tiene un cargo por llamada a una API de OCR.
+
+En la demo, solo se guardan los datos confirmados en el navegador. En una cuenta conectada, puedes elegir guardar el archivo original en el bucket privado `private-receipts`. Solo la pareja vinculada puede descargarlo o eliminarlo. Eliminar la factura elimina el gasto, los precios y los lotes derivados. Quitar solo el archivo conserva los registros. No guardes facturas reales en la demo de un equipo compartido.
+
 ## Conectar un proyecto de Supabase
 
 Usa un proyecto exclusivo para FIT Pareja. Instala la [CLI de Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.4.0 o posterior y aplica la migración al proyecto:
@@ -40,7 +52,7 @@ supabase db push --remote
 
 Si ambas cuentas crearon un espacio individual, una puede aceptar la invitación de la otra confirmando el cambio. Los registros personales se conservan. Los planes y compras del espacio anterior quedan fuera del nuevo espacio y se pueden exportar antes de cambiar.
 
-La migración habilita RLS y permisos explícitos. Mantén `private` fuera de las configuraciones de esquemas expuestos de la Data API.
+Las migraciones habilitan RLS y permisos explícitos. La extensión de facturas requiere Storage habilitado y crea el bucket privado `private-receipts`. Mantén `private` fuera de las configuraciones de esquemas expuestos de la Data API.
 
 ## GitHub Pages y PWA
 
