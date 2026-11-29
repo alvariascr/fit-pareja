@@ -24,7 +24,11 @@ function appShell(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: '/fit-pareja/',
+  define: mode === 'demo-test' ? {
+    'import.meta.env.VITE_SUPABASE_URL': '""',
+    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': '""',
+  } : {},
   plugins: [react(), tailwind(), appShell()],
-})
+}))

@@ -16,8 +16,8 @@ export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
   async function generate() {
     const items = groceries(Array.from({ length: 7 }, (_, day) => slots.map((_, slot) => w.meal(day, slot))).flat())
     const missing = items.filter(item => !w.products.some(row => row.data.name.toLowerCase() === item.name.toLowerCase()))
-    const saved = await w.saveMany('shopping', missing.map(data => ({ id: w.week + ':' + data.name, data })))
-    if (saved) setMessage(missing.length ? 'Se agregaron ' + missing.length + ' productos.' : 'La lista ya contiene estos ingredientes.')
+    const saved = await w.saveMany('shopping', missing.map(data => ({ id: w.week + ':' + data.name, data })), 'insert-only')
+    if (saved) setMessage(missing.length ? 'Se agregaron los ingredientes que faltaban.' : 'La lista ya contiene estos ingredientes.')
   }
   return <>
     <Panel title="Menú del día" description={niceDate(w.date)}>
@@ -87,17 +87,28 @@ export function Training({ w }: { w: Workspace }) {
 
 function ProductForm({ row, w }: { row: Row<'shopping'>; w: Workspace }) {
   const product = row.data
-  return <form className={'product ' + (product.bought ? 'bought' : '')} key={JSON.stringify(product)} onSubmit={event => {
-    const data = values(event)
-    void w.save('shopping', row.id, { ...product, quantity: Number(data.get('quantity')), unit: string(data,'unit'), price: Number(data.get('price')), bought: data.has('bought') })
+  const [draft, setDraft] = useState<{ quantity?: string; unit?: string; price?: string; bought?: boolean }>({})
+  const [saving, setSaving] = useState(false)
+  return <form className={'product ' + (product.bought ? 'bought' : '')} onSubmit={async event => {
+    event.preventDefault()
+    setSaving(true)
+    try {
+      if (await w.save('shopping', row.id, {
+        ...product, quantity: draft.quantity === undefined ? product.quantity : Number(draft.quantity),
+        unit: draft.unit?.trim() ?? product.unit, price: draft.price === undefined ? product.price : Number(draft.price),
+        bought: draft.bought ?? product.bought,
+      })) setDraft({})
+    } finally { setSaving(false) }
   }}>
-    <label className="check product-name"><input type="checkbox" name="bought" defaultChecked={product.bought}/>{product.name}</label>
+    <fieldset disabled={saving}>
+    <label className="check product-name"><input type="checkbox" checked={draft.bought ?? product.bought} onChange={event => setDraft({ ...draft, bought: event.target.checked })}/>{product.name}</label>
     <div className="product-fields">
-      <Field label="Cantidad"><input name="quantity" type="number" min="0.01" max="10000" step="0.01" required defaultValue={product.quantity}/></Field>
-      <Field label="Unidad"><input name="unit" required maxLength={30} defaultValue={product.unit}/></Field>
-      <Field label="Precio total ₡"><input name="price" type="number" min="0" max="100000000" required defaultValue={product.price}/></Field>
+      <Field label="Cantidad"><input type="number" min="0.01" max="10000" step="0.01" required value={draft.quantity ?? product.quantity} onChange={event => setDraft({ ...draft, quantity: event.target.value })}/></Field>
+      <Field label="Unidad"><input required maxLength={30} value={draft.unit ?? product.unit} onChange={event => setDraft({ ...draft, unit: event.target.value })}/></Field>
+      <Field label="Precio total ₡"><input type="number" min="0" max="100000000" required value={draft.price ?? product.price} onChange={event => setDraft({ ...draft, price: event.target.value })}/></Field>
     </div>
-    <div className="actions"><button className="button secondary" type="submit">Guardar</button><button className="icon danger" type="button" aria-label={'Quitar ' + product.name} onClick={() => void w.remove('shopping', row.id)}> <Trash2 size={18}/></button></div>
+    </fieldset>
+    <div className="actions"><button className="button secondary" type="submit" disabled={saving}>Guardar</button><button className="icon danger" type="button" disabled={saving} aria-label={'Quitar ' + product.name} onClick={() => void w.remove('shopping', row.id)}> <Trash2 size={18}/></button></div>
   </form>
 }
 
@@ -196,7 +207,7 @@ export function ProgressScreen({ w }: { w: Workspace }) {
   </>
 }
 
-export function SettingsScreen({ w, exerciseNames, pairing }: { w: Workspace; exerciseNames: string[]; pairing: React.ReactNode }) {
+export function SettingsScreen({ w, exerciseNames }: { w: Workspace; exerciseNames: string[] }) {
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(w.exportData(), null, 2)], { type: 'application/json' }))
     const anchor = document.createElement('a')
@@ -206,7 +217,6 @@ export function SettingsScreen({ w, exerciseNames, pairing }: { w: Workspace; ex
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return <>
-    {pairing}
     <Panel title="Mi perfil">
       <form key={w.user + JSON.stringify(w.profile)} className="form-grid" onSubmit={event => {
         const data = values(event)

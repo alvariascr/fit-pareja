@@ -220,16 +220,24 @@ begin
 end
 $$;
 
-create function private.accept_invite(token text) returns uuid language plpgsql security definer set search_path = '' as $$
-declare actor uuid := auth.uid(); pair_id uuid;
+create function private.accept_invite(token text, replace_solo boolean) returns uuid language plpgsql security definer set search_path = '' as $$
+declare actor uuid := auth.uid(); pair_id uuid; previous_pair uuid;
 begin
   if actor is null then raise exception 'Inicia sesión'; end if;
   perform pg_catalog.pg_advisory_xact_lock(947251);
-  if private.my_couple() is not null then raise exception 'Ya perteneces a una pareja'; end if;
+  previous_pair := private.my_couple();
+  if previous_pair is not null and (replace_solo is not true or
+    (select count(*) from public.members where couple_id = previous_pair) <> 1) then
+    raise exception 'Ya perteneces a una pareja';
+  end if;
   select i.couple_id into pair_id from private.invitations i
     join auth.users u on u.id = actor and u.email_confirmed_at is not null and lower(u.email) = i.email
-    where i.digest = sha256(convert_to(trim(token), 'UTF8')) and i.expires_at > now();
-  if pair_id is null then raise exception 'Invitación vencida o inválida para este correo'; end if;
+    where i.digest = sha256(convert_to(trim(token), 'UTF8')) and i.expires_at > pg_catalog.clock_timestamp();
+  if pair_id is null or pair_id = previous_pair then raise exception 'Invitación vencida o inválida para este correo'; end if;
+  if previous_pair is not null then
+    delete from private.invitations where couple_id = previous_pair;
+    delete from public.members where user_id = actor and couple_id = previous_pair;
+  end if;
   insert into public.members values (actor, pair_id,
     case when exists (select 1 from public.members where couple_id = pair_id and seat = 1) then 2 else 1 end);
   delete from private.invitations where couple_id = pair_id;
@@ -248,10 +256,10 @@ $$;
 
 create function public.create_couple() returns uuid language sql set search_path = '' as $$ select private.create_couple() $$;
 create function public.invite(target_email text) returns text language sql set search_path = '' as $$ select private.invite(target_email) $$;
-create function public.accept_invite(token text) returns uuid language sql set search_path = '' as $$ select private.accept_invite(token) $$;
+create function public.accept_invite(token text, replace_solo boolean default false) returns uuid language sql set search_path = '' as $$ select private.accept_invite(token, replace_solo) $$;
 create function public.partner_progress(activity_week text) returns integer language sql stable set search_path = '' as $$ select private.partner_progress(activity_week) $$;
 
 revoke execute on all functions in schema private from public, anon;
 grant execute on all functions in schema private to authenticated;
-revoke execute on function public.create_couple(), public.invite(text), public.accept_invite(text), public.partner_progress(text) from public, anon;
-grant execute on function public.create_couple(), public.invite(text), public.accept_invite(text), public.partner_progress(text) to authenticated;
+revoke execute on function public.create_couple(), public.invite(text), public.accept_invite(text, boolean), public.partner_progress(text) from public, anon;
+grant execute on function public.create_couple(), public.invite(text), public.accept_invite(text, boolean), public.partner_progress(text) to authenticated;

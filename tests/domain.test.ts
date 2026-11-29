@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groceries, templateMeal, templateWorkout } from '../src/catalog'
+import { checklist, groceries, templateMeal, templateWorkout } from '../src/catalog'
 import { calories, dateKey, eligible, monday, pace, shoppingTotals } from '../src/domain'
 
 describe('plan semanal y registros', () => {
@@ -23,6 +23,11 @@ describe('plan semanal y registros', () => {
   it('filtra los ejercicios a la lista autorizada cuando hay restricciones', () => {
     const exercises = templateWorkout(0,0).exercises
     expect(eligible(exercises, { name:'Ejemplo', goals:'', restrictions:'Restricción ficticia', approved:[exercises[0].name] })).toEqual([exercises[0]])
+    const week = '2026-11-23'
+    expect(checklist(0, week)).toHaveLength(50)
+    const limited = checklist(0, week, { name:'Ejemplo', goals:'', restrictions:'Restricción ficticia', approved:[exercises[1].name] })
+    expect(limited.filter(id => id.startsWith(week + ':workout'))).toEqual([week + ':workout:1'])
+    expect(limited).toHaveLength(38)
   })
   it('redondea el ritmo sin producir segundos igual a sesenta', () => {
     expect(pace({ date:'', km:5, minutes:29.99, mode:'Trote' })).toBe('6:00')

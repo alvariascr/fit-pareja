@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { HeartHandshake, KeyRound } from 'lucide-react'
 import { supabase } from './storage'
@@ -45,14 +45,24 @@ export function useMembership(user: string) {
   const [seats, setSeats] = useState(0)
   const [status, setStatus] = useState('')
   const [ready, setReady] = useState(false)
+  const requested = useRef(0)
+  const applied = useRef(0)
   async function refresh() {
     if (!supabase) return
-    const { data, error } = await supabase.from('members').select('couple_id,user_id')
-    if (error) { setStatus('No se pudo consultar la pareja. Se reintentará automáticamente.'); return }
-    setCouple(data.find(row => row.user_id === user)?.couple_id ?? null)
-    setSeats(data.length)
-    setStatus('')
-    setReady(true)
+    const request = ++requested.current
+    const failure = () => {
+      if (request === requested.current) setStatus('No se pudo consultar la pareja. Se reintentará automáticamente.')
+    }
+    try {
+      const { data, error } = await supabase.from('members').select('couple_id,user_id')
+      if (error) { failure(); return }
+      if (request < applied.current) return
+      applied.current = request
+      setCouple(data.find(row => row.user_id === user)?.couple_id ?? null)
+      setSeats(data.length)
+      setStatus('')
+      setReady(true)
+    } catch { failure() }
   }
   useEffect(() => {
     void refresh()
@@ -67,7 +77,7 @@ export function Pairing({ membership }: { membership: Membership }) {
   const [token, setToken] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  async function run(operation: 'create_couple' | 'invite' | 'accept_invite', argument?: Record<string, string>) {
+  async function run(operation: 'create_couple' | 'invite' | 'accept_invite', argument?: Record<string, string | boolean>) {
     if (!supabase || busy) return
     setBusy(true)
     setMessage('')
@@ -86,11 +96,12 @@ export function Pairing({ membership }: { membership: Membership }) {
   }
   return <Panel title="Vinculación privada" description={membership.seats === 2 ? 'Hay dos cuentas vinculadas.' : 'Comparte el plan y las compras con otra cuenta.'}>
     {membership.status && <p role="status">{membership.status}</p>}
-    {membership.ready && !membership.couple && <>
-      <form className="form-grid" onSubmit={event => void run('accept_invite', { token: fieldValue(event, 'token') })}>
+    {membership.ready && membership.seats < 2 && <>
+      <form className="form-grid" onSubmit={event => void run('accept_invite', { token: fieldValue(event, 'token'), replace_solo: Boolean(membership.couple) })}>
         <Field label="Código de invitación"><input name="token" required maxLength={100} autoComplete="off"/></Field><button className="button" disabled={busy}>Aceptar invitación</button>
+        {membership.couple && <label className="check"><input type="checkbox" required/> Cambiar de espacio. Puedo exportar mis planes y compras actuales antes de cambiar. Mis registros personales me acompañan.</label>}
       </form>
-      <button className="button secondary" disabled={busy} onClick={() => void run('create_couple')}><HeartHandshake size={18}/> Crear pareja</button>
+      {!membership.couple && <button className="button secondary" disabled={busy} onClick={() => void run('create_couple')}><HeartHandshake size={18}/> Crear pareja</button>}
     </>}
     {membership.seats === 1 && <>
       <form className="form-grid" onSubmit={event => void run('invite', { target_email: fieldValue(event, 'email') })}>

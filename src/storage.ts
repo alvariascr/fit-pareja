@@ -10,7 +10,10 @@ const demoKey = 'fit-pareja-demo-v1'
 function demoState(): Rows {
   try {
     const json = localStorage.getItem(demoKey)
-    return json ? { ...emptyRows(), ...JSON.parse(json) } : sampleRows()
+    const snapshot = json ? JSON.parse(json) : null
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return sampleRows()
+    if (tables.some(table => Object.hasOwn(snapshot, table) && !Array.isArray(snapshot[table]))) return sampleRows()
+    return { ...emptyRows(), ...snapshot }
   } catch { return sampleRows() }
 }
 
@@ -21,16 +24,20 @@ function merge<K extends Table>(rows: Rows, table: K, incoming: Row<K>[]) {
   return { ...rows, [table]: [...result.values()] }
 }
 
-export function useStorage(user: string | null, couple: string | null, week: string) {
+export function useStorage(user: string | null, couple: string | null, week: string, sessionId?: string) {
   const [rows, setRows] = useState(() => supabase ? emptyRows() : demoState())
   const demoRows = useRef(rows)
-  const [otherDone, setOtherDone] = useState<number | null>(null)
+  const [aggregate, setAggregate] = useState<{ couple: string; week: string; count: number } | null>(null)
+  const [loadedScope, setLoadedScope] = useState<string | null>(null)
+  const scopeKey = JSON.stringify([user, couple, sessionId])
+  const ready = !supabase || loadedScope === scopeKey
   const [status, setStatus] = useState('Cargando datos…')
   const [error, setError] = useState('')
   const revision = useRef(0)
   const queue = useRef(Promise.resolve())
   const busy = useRef(0)
   const readId = useRef(0)
+  const reading = useRef<number | null>(null)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -38,53 +45,72 @@ export function useStorage(user: string | null, couple: string | null, week: str
   }, [])
   const refresh = useCallback(async () => {
     const client = supabase
-    if (!client || !user || busy.current) return
+    if (!client || !user || busy.current || reading.current !== null) return
     const id = ++readId.current
+    reading.current = id
     const version = revision.current
+    const usable = () => alive.current && id === readId.current && version === revision.current && !busy.current
+    const summary = couple ? client.rpc('partner_progress', { activity_week: week }).then(
+      result => result.error ? null : Number(result.data),
+      () => null,
+    ) : Promise.resolve(null)
     try {
-      const entries = await Promise.all(tables.map(async table => {
+      const results = await Promise.allSettled(tables.map(async table => {
         const scope = shared.some(name => name === table) ? couple : user
         if (!scope) return [table, []] as const
         const records = []
-        for (let offset = 0; ; offset += 500) {
-          const { data, error } = await client.from(table).select('id,scope,data').eq('scope', scope).order('id').range(offset, offset + 499)
+        let after: string | undefined
+        for (;;) {
+          const query = client.from(table).select('id,scope,data').eq('scope', scope).order('id').limit(500)
+          const { data, error } = await (after === undefined ? query : query.gt('id', after))
           if (error) throw error
           records.push(...data)
           if (data.length < 500) break
+          after = data[data.length - 1].id
         }
         return [table, records] as const
       }))
-      const aggregate = couple ? await client.rpc('partner_progress', { activity_week: week }) : null
-      if (aggregate?.error) throw aggregate.error
-      if (alive.current && id === readId.current && version === revision.current && !busy.current) {
+      const entries = results.map(result => {
+        if (result.status === 'rejected') throw result.reason
+        return result.value
+      })
+      if (usable()) {
         setRows(Object.fromEntries(entries) as Rows)
-        setOtherDone(aggregate?.data ?? null)
+        setLoadedScope(scopeKey)
         setStatus('Datos actualizados')
       }
     } catch (cause) {
-      if (alive.current && id === readId.current) setStatus('Conexión pendiente · vuelve a intentar en unos segundos')
+      if (usable()) setStatus('Conexión pendiente · vuelve a intentar en unos segundos')
       console.error('Error de carga', cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      const count = await summary
+      if (usable() && couple && count !== null) setAggregate({ couple, week, count })
+      if (reading.current === id) reading.current = null
     }
-  }, [user, couple, week])
+  }, [user, couple, week, scopeKey])
 
   useEffect(() => {
     if (!supabase || !user) return
     void refresh()
     const timer = setInterval(refresh, 5000)
     window.addEventListener('focus', refresh)
-    return () => { ++readId.current; clearInterval(timer); window.removeEventListener('focus', refresh) }
+    return () => { ++readId.current; reading.current = null; clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [user, refresh])
 
-  function write<K extends Table>(table: K, items: Row<K>[], remove = false): Promise<boolean> {
+  function write<K extends Table>(table: K, items: Row<K>[], mode: 'upsert' | 'remove' | 'insert-only' = 'upsert'): Promise<boolean> {
     if (!items.length) return Promise.resolve(true)
     setError('')
-    const update = (previous: Rows): Rows => remove
+    const update = (previous: Rows, saved = items): Rows => mode === 'remove'
       ? { ...previous, [table]: (previous[table] as Row<K>[]).filter(row => !items.some(item => item.scope === row.scope && item.id === row.id)) }
-      : merge(previous, table, items)
+      : merge(previous, table, saved)
     const client = supabase
     if (!client) {
       try {
-        const next = update(demoRows.current)
+        const previous = demoRows.current
+        const saved = mode === 'insert-only'
+          ? items.filter(item => !previous[table].some(row => row.id === item.id && row.scope === item.scope))
+          : items
+        const next = update(previous, saved)
         localStorage.setItem(demoKey, JSON.stringify(next))
         demoRows.current = next
         setRows(next)
@@ -94,15 +120,20 @@ export function useStorage(user: string | null, couple: string | null, week: str
         return Promise.resolve(false)
       }
     }
+    if (!ready) return Promise.resolve(false)
     ++revision.current
     ++busy.current
     const operation = queue.current.then(async () => {
       try {
-        const result = remove
-          ? await client.from(table).delete().eq('scope', items[0].scope).in('id', items.map(item => item.id)).select('id')
-          : await client.from(table).upsert(items, { onConflict: 'scope,id' }).select('id')
-        if (result.error || result.data.length !== items.length) throw result.error ?? new Error('Permiso insuficiente')
-        if (alive.current) setRows(update)
+        const { data: { session } } = await client.auth.getSession()
+        if (!alive.current || !session || !sessionId || session.user.id !== user || getSessionId(session.access_token) !== sessionId) return false
+        const request = mode === 'remove'
+          ? client.from(table).delete().eq('scope', items[0].scope).in('id', items.map(item => item.id)).select('id')
+          : client.from(table).upsert(items, { onConflict: 'scope,id', ignoreDuplicates: mode === 'insert-only' }).select('id')
+        const result = await request.setHeader('Authorization', 'Bearer ' + session.access_token)
+        if (result.error || (mode !== 'insert-only' && result.data.length !== items.length)) throw result.error ?? new Error('Permiso insuficiente')
+        const ids = new Set(result.data.map(row => row.id))
+        if (alive.current) setRows(previous => update(previous, items.filter(item => ids.has(item.id))))
         return true
       } catch {
         if (alive.current) setError('No se guardó el cambio. Revisa tu conexión e inténtalo de nuevo.')
@@ -115,6 +146,15 @@ export function useStorage(user: string | null, couple: string | null, week: str
     return operation
   }
 
-  return { rows, write, status, otherDone, error, clearError: () => setError('') }
+  const otherDone = aggregate && aggregate.couple === couple && aggregate.week === week ? aggregate.count : null
+  return { rows: ready ? rows : emptyRows(), ready, write, status, otherDone, error, clearError: () => setError('') }
 }
 export type Storage = ReturnType<typeof useStorage>
+
+// Identifies a session across token refreshes. Supabase still authorizes every request.
+export function getSessionId(token: string): string | undefined {
+  try {
+    const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(encoded)).session_id
+  } catch { return undefined }
+}

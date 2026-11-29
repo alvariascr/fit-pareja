@@ -54,8 +54,7 @@ jobs:
           export VITE_SUPABASE_URL=http://127.0.0.1:54321
           export VITE_SUPABASE_PUBLISHABLE_KEY="$(supabase status -o env | awk -F'=' '/^PUBLISHABLE_KEY=/{gsub(/"/,"",$2); print $2}')"
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
-          npm run build
-          npm run test:e2e
+          FIT_TEST_CONNECTED=1 npm run test:e2e
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build

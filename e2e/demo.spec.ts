@@ -65,3 +65,16 @@ test('la PWA recarga la demo sin conexión y precarga solo la interfaz', async (
   await expect(page.getByText('Modo demo', { exact:true })).toBeVisible()
   await expect(page.getByRole('heading', { name:'Tu día en equilibrio' })).toBeVisible()
 })
+
+test('el tema funciona aunque el navegador bloquee el almacenamiento', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new DOMException('Almacenamiento bloqueado', 'SecurityError') },
+    })
+  })
+  await page.goto('./')
+  await expect(page.getByText('Modo demo', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name:'Activar modo oscuro' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})

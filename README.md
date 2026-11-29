@@ -23,13 +23,13 @@ Abre la dirección de Vite con la ruta `/fit-pareja/`. Sin variables de Supabase
 
 ## Conectar un proyecto de Supabase
 
-Usa un proyecto exclusivo para FIT Pareja. Instala la [CLI de Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started) y aplica la migración al proyecto:
+Usa un proyecto exclusivo para FIT Pareja. Instala la [CLI de Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.4.0 o posterior y aplica la migración al proyecto:
 
 ```sh
 supabase login
 supabase link --project-ref TU_PROYECTO_FIT_PAREJA
-supabase db push --dry-run
-supabase db push
+supabase db push --remote --dry-run
+supabase db push --remote
 ```
 
 1. Copia `.env.example` a `.env.local`. Configura la URL del proyecto en `VITE_SUPABASE_URL` y su clave **publicable** en `VITE_SUPABASE_PUBLISHABLE_KEY`. Nunca uses una clave secreta o service role en Vite.
@@ -37,6 +37,8 @@ supabase db push
 3. Registra `http://localhost:5173/fit-pareja/` como URL de redirección para desarrollo y `https://alvariascr.github.io/fit-pareja/` para producción. Configura esta última como Site URL en producción. Abre cada enlace en el navegador que lo solicitó para completar el flujo PKCE.
 4. La primera cuenta selecciona **Crear pareja** y genera el código para el correo confirmado de la segunda. Comparte el código por un canal privado. La segunda entra con ese correo y pega el código en **Aceptar invitación**.
 5. Tras vincularlas, prueba un cambio de compras y una marca de cumplimiento con cuentas distintas. La aplicación consulta cambios cada cinco segundos y al volver a la ventana. Las medidas, cardio, objetivos y restricciones siguen siendo individuales.
+
+Si ambas cuentas crearon un espacio individual, una puede aceptar la invitación de la otra confirmando el cambio. Los registros personales se conservan. Los planes y compras del espacio anterior quedan fuera del nuevo espacio y se pueden exportar antes de cambiar.
 
 La migración habilita RLS y permisos explícitos. Mantén `private` fuera de las configuraciones de esquemas expuestos de la Data API.
 
@@ -55,6 +57,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Las pruebas SQL ejecutan la migración sobre un PostgreSQL efímero mediante PGlite y verifican la separación de cuentas, parejas, invitaciones y acceso anónimo. Playwright prueba la demo móvil sobre la compilación final, incluida la recarga sin conexión. Consulta [REQUIREMENTS.md](REQUIREMENTS.md) para el alcance y las decisiones de arquitectura.
+Las pruebas SQL ejecutan la migración sobre un PostgreSQL efímero mediante PGlite y verifican la separación de cuentas, parejas, invitaciones y acceso anónimo. Por defecto, Playwright compila una demo incluso si existe `.env.local`, y verifica la experiencia móvil y la recarga sin conexión. Consulta [REQUIREMENTS.md](REQUIREMENTS.md) para el alcance y las decisiones de arquitectura.
 
-La integración usa una instancia local de Supabase y Mailpit. El trabajo `connected` del workflow inicia esa instancia, compila con la URL de loopback y una clave publicable local, y prueba invitación, compras y avance desde dos sesiones. Para reproducirlo, inicia la instancia con `supabase start`, toma la clave publicable desde `supabase status` y exporta las dos variables antes de ejecutar `npm run build` y `npm run test:e2e`. La prueba conectada solo admite `http://127.0.0.1:54321`.
+La integración usa una instancia local de Supabase y Mailpit. El trabajo `connected` del workflow inicia esa instancia, compila con la URL de loopback y una clave publicable local, y prueba invitación, compras y avance desde dos sesiones. Para reproducirlo, inicia la instancia con `supabase start`, toma la clave publicable desde `supabase status` y exporta las dos variables de Supabase y `FIT_TEST_CONNECTED=1` antes de ejecutar `npm run test:e2e`. La prueba conectada solo admite `http://127.0.0.1:54321`.

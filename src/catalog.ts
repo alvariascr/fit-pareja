@@ -1,4 +1,4 @@
-import { addDays, dateKey, defaultProfile, demoUsers, emptyRows, monday, slots, templateForWeek, type Data, type Exercise, type Product } from './domain'
+import { addDays, dateKey, defaultProfile, demoUsers, eligible, emptyRows, monday, slots, templateForWeek, type Data, type Exercise, type Product, type Profile } from './domain'
 
 type Ingredient = [string, number, string, Product['category']]
 const meat = (name: string, quantity: number): Ingredient => [name, quantity, 'kg', 'Carnes']
@@ -81,9 +81,11 @@ export function sampleRows() {
   return rows
 }
 
-export function checklist(template: number, week: string) {
+export function checklist(template: number, week: string, profile?: Profile, workoutFor = (day: number) => templateWorkout(template, day)) {
   return Array.from({ length: 7 }, (_, day) => {
     const date = addDays(week, day)
-    return [...slots.map((_, slot) => date + ':meal:' + slot), ...templateWorkout(template, day).exercises.map((_, index) => date + ':workout:' + index)]
+    const { exercises } = workoutFor(day)
+    const allowed = profile ? eligible(exercises, profile) : exercises
+    return [...slots.map((_, slot) => date + ':meal:' + slot), ...allowed.map(exercise => date + ':workout:' + exercises.indexOf(exercise))]
   }).flat()
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Activity, CalendarDays, ChevronLeft, ChevronRight, CircleUserRound, Dumbbell, Footprints, HeartPulse, House, LogOut, Moon, Plus, Settings, ShoppingBasket, Sun, Utensils } from 'lucide-react'
 import { dateKey, addDays, dayIndex, days, demoUsers, monday, niceDate, slots, templateForWeek } from './domain'
 import { exerciseNames, library } from './catalog'
-import { supabase, useStorage } from './storage'
+import { getSessionId, supabase, useStorage } from './storage'
 import { workspace, type Workspace } from './workspace'
 import { Login, Pairing, useAuth, useMembership } from './auth'
 import { CardioScreen, Food, ProgressScreen, SettingsScreen, Shopping, Training } from './screens'
@@ -24,14 +24,20 @@ function Brand() {
 
 export function App() {
   const { session, ready } = useAuth()
-  const [dark, setDark] = useState(() => localStorage.getItem('fit-theme') === 'dark' || (!localStorage.getItem('fit-theme') && matchMedia('(prefers-color-scheme: dark)').matches))
+  const [dark, setDark] = useState(() => {
+    try {
+      const saved = localStorage.getItem('fit-theme')
+      if (saved === 'dark' || saved === 'light') return saved === 'dark'
+    } catch { /* Use the device preference when storage is disabled. */ }
+    return matchMedia('(prefers-color-scheme: dark)').matches
+  })
   const [authError, setAuthError] = useState('')
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
   const client = supabase
   const toggleTheme = () => {
     const next = !dark
     setDark(next)
-    localStorage.setItem('fit-theme', next ? 'dark' : 'light')
+    try { localStorage.setItem('fit-theme', next ? 'dark' : 'light') } catch { /* Keep the theme for this visit. */ }
   }
   return <>
     <header className="top"><div className="top-inner"><Brand/><div className="actions">
@@ -46,7 +52,7 @@ export function App() {
       }}><LogOut size={21}/></button>}
     </div></div></header>
     {authError && <p className="notice" role="alert">{authError}</p>}
-    {!client ? <Demo/> : !ready ? <main className="auth" role="status">Cargando sesión…</main> : session ? <Connected key={session.user.id} user={session.user.id}/> : <Login/>}
+    {!client ? <Demo/> : !ready ? <main className="auth" role="status">Cargando sesión…</main> : session ? <Connected key={getSessionId(session.access_token) ?? session.user.id} user={session.user.id} sessionId={getSessionId(session.access_token)}/> : <Login/>}
   </>
 }
 
@@ -55,11 +61,11 @@ function Demo() {
   return <Dashboard user={user} couple="demo" seats={2} demoProfile={<label className="demo-select"><CircleUserRound size={19}/><span className="sr-only">Perfil ficticio</span><select value={user} onChange={event => setUser(event.target.value)}>{demoUsers.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}/>
 }
 
-function Connected({ user }: { user: string }) {
+function Connected({ user, sessionId }: { user: string; sessionId?: string }) {
   const membership = useMembership(user)
   const pairing = <Pairing membership={membership}/>
   if (!membership.ready) return <main className="auth" role="status">{membership.status || 'Consultando tu cuenta…'}</main>
-  return <Dashboard user={user} couple={membership.couple} seats={membership.seats} pairing={pairing}/>
+  return <Dashboard user={user} couple={membership.couple} seats={membership.seats} sessionId={sessionId} pairing={pairing}/>
 }
 
 function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void }) {
@@ -78,7 +84,7 @@ function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void })
     <div className="home-grid">
       <Panel title="Progreso semanal">
         <ProgressBar label={w.profile.name} value={w.ownDone} max={w.total}/>
-        {w.seats === 2 && w.partnerDone !== null && <ProgressBar label="En pareja" value={w.ownDone + w.partnerDone} max={w.total * 2}/>}
+        {w.seats === 2 && w.partnerDone !== null && <ProgressBar label="En pareja" value={w.ownDone + w.partnerDone} max={w.total + w.partnerTotal}/>}
         <p className="muted">Comidas y ejercicios registrados</p>
       </Panel>
       <Panel title="Entrenamiento" description={workout.exercises.length ? w.settings.time + ' · 20–30 min' : 'Fin de semana'}>
@@ -95,11 +101,11 @@ function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void })
   </>
 }
 
-function Dashboard({ user, couple, seats, pairing, demoProfile }: { user: string; couple: string | null; seats: number; pairing?: ReactNode; demoProfile?: ReactNode }) {
+function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { user: string; couple: string | null; seats: number; sessionId?: string; pairing?: ReactNode; demoProfile?: ReactNode }) {
   const [page, navigate] = useState<Page>(() => couple ? 'home' : 'settings')
   const [date, setDate] = useState(dateKey)
   const week = monday(date)
-  const store = useStorage(user, couple, week)
+  const store = useStorage(user, couple, week, sessionId)
   const w = workspace(store, user, couple, week, date, seats)
   const plans = w.rows.plans.filter(row => row.scope === couple).sort((a,b) => a.id.localeCompare(b.id))
   const savedWeek = plans.some(row => row.id === week)
@@ -127,7 +133,9 @@ function Dashboard({ user, couple, seats, pairing, demoProfile }: { user: string
     <main className="content">
       <div className="page-meta"><div>{active !== 'home' && <h1>{active === 'settings' ? 'Configuración' : tabs.find(tab => tab.id === active)?.title}</h1>}
         {demoProfile ? <p className="muted mode">Datos ficticios · guardado local</p> : <p className="muted mode" role="status">{store.status}</p>}</div>{demoProfile}</div>
-      {active !== 'settings' && active !== 'progress' && <section className="week-picker" aria-label="Selector semanal">
+      {active === 'settings' && pairing}
+      {!store.ready && <p className="notice">Las ediciones estarán disponibles cuando se carguen tus registros.</p>}
+      {store.ready && active !== 'settings' && active !== 'progress' && <section className="week-picker" aria-label="Selector semanal">
         <div className="week-top">
           <button className="icon" aria-label="Semana anterior" onClick={() => setDate(addDays(date,-7))}><ChevronLeft size={21}/></button>
           <div className="week-title"><CalendarDays size={18}/><div><strong>{week} a {w.weekEnd}</strong><small>{savedWeek ? 'Plan guardado' : 'Plantilla semanal'}</small></div></div>
@@ -144,13 +152,13 @@ function Dashboard({ user, couple, seats, pairing, demoProfile }: { user: string
         })}</div>}
       </section>}
       {store.error && <div className="notice" role="alert">{store.error}</div>}
-      {active === 'home' && <Home w={w} navigate={go}/>}
-      {active === 'food' && <Food key={week} w={w} openShop={() => go('shopping')}/>}
-      {active === 'training' && <Training key={date} w={w}/>}
-      {active === 'cardio' && <CardioScreen key={user} w={w}/>}
-      {active === 'shopping' && <Shopping key={week} w={w}/>}
-      {active === 'progress' && <ProgressScreen key={user} w={w}/>}
-      {active === 'settings' && <SettingsScreen w={w} pairing={pairing} exerciseNames={exerciseNames}/>}
+      {store.ready && active === 'home' && <Home w={w} navigate={go}/>}
+      {store.ready && active === 'food' && <Food key={week} w={w} openShop={() => go('shopping')}/>}
+      {store.ready && active === 'training' && <Training key={date} w={w}/>}
+      {store.ready && active === 'cardio' && <CardioScreen key={user} w={w}/>}
+      {store.ready && active === 'shopping' && <Shopping key={week} w={w}/>}
+      {store.ready && active === 'progress' && <ProgressScreen key={user} w={w}/>}
+      {store.ready && active === 'settings' && <SettingsScreen w={w} exerciseNames={exerciseNames}/>}
     </main>
   </div>
 }
