@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Aplicación de alimentación, entrenamiento y seguimiento en pareja.",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run tests",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
