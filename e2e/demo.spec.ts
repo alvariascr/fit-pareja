@@ -122,3 +122,18 @@ test('PDF digital extrae campos sin OCR y conserva el formulario editable', asyn
   await expect(page.getByLabel('Producto 1',{exact:true})).toHaveValue('Tomate de prueba')
   await expect(page.getByRole('button',{name:'Confirmar factura'})).toBeDisabled()
 })
+
+test('PDF con una imagen usa OCR para leer productos', async ({ page, context }) => {
+  const sheet = await context.newPage()
+  const photo = await receiptPhoto(sheet,'2026-11-29')
+  await sheet.setContent('<img style="width:100%" src="data:image/png;base64,' + photo.buffer.toString('base64') + '">')
+  await sheet.locator('img').evaluate((image: HTMLImageElement) => image.decode())
+  const buffer = await sheet.pdf({ format:'A4' })
+  await sheet.close()
+  await page.goto('./')
+  await page.getByRole('button',{name:'Compras',exact:true}).click()
+  await page.getByRole('button',{name:'Escanear factura'}).click()
+  await page.getByLabel('Cargar foto o PDF').setInputFiles({name:'escaneo-ficticio.pdf',mimeType:'application/pdf',buffer})
+  await expect(page.getByLabel('Establecimiento')).toHaveValue(/MERCADO FICTICIO/i,{timeout:45000})
+  await expect(page.getByLabel('Producto 1',{exact:true})).toHaveValue(/POLLO/i)
+})

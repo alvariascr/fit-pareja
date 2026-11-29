@@ -30,6 +30,8 @@ test('extrae, valida y contabiliza una factura ficticia', () => {
   expect(validateReceipt({ ...receipt, total:3300 }).warnings[0]).toMatch(/Diferencia/)
   expect(receiptSpending(receipt)).toMatchObject({ amounts:{ Frutas:0, Bebidas:1000 }, remaining:290 })
   expect(receiptIdentity({ ...receipt, merchant:'Carnicería ficticia' })).toBe(receiptIdentity(receipt))
+  const decimals = parseReceipt('VENTA FICTICIA\nTOMATE 2 un x 400,00 800,00\nTotal 800,00').receipt
+  expect(decimals.lines[0]).toMatchObject({ name:'TOMATE', amount:800, unitPrice:400 })
 })
 
 test('descuenta inventario compatible, ignora vencidos y conserva precios comparables', () => {
