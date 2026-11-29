@@ -96,7 +96,7 @@ function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void })
 }
 
 function Dashboard({ user, couple, seats, pairing, demoProfile }: { user: string; couple: string | null; seats: number; pairing?: ReactNode; demoProfile?: ReactNode }) {
-  const [page, navigate] = useState<Page>('home')
+  const [page, navigate] = useState<Page>(() => couple ? 'home' : 'settings')
   const [date, setDate] = useState(dateKey)
   const week = monday(date)
   const store = useStorage(user, couple, week)

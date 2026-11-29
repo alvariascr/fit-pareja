@@ -24,9 +24,10 @@ async function login(page: Page, request: APIRequestContext, email: string) {
   await expect(page.getByRole('heading', { name:'Vinculación privada' })).toBeVisible()
 }
 
-test('dos sesiones independientes se vinculan y comparten compras y avance', async ({ browser, request }) => {
-  const owner = await browser.newContext()
-  const partner = await browser.newContext()
+test('dos sesiones independientes se vinculan y comparten compras y avance', async ({ browser, request, baseURL }) => {
+  const device = { baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+  const owner = await browser.newContext(device)
+  const partner = await browser.newContext(device)
   const a = await owner.newPage()
   const b = await partner.newPage()
   const suffix = Date.now()
@@ -45,16 +46,16 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await expect(b.getByText('Hay dos cuentas vinculadas.')).toBeVisible()
 
     const privateGoal = 'Objetivo individual ficticio ' + suffix
-    await a.getByRole('button', { name:'Configuración', exact:true }).click()
+    await a.getByRole('button', { name:'Ajustes', exact:true }).click()
     await a.getByLabel('Objetivo personal').fill(privateGoal)
     await a.getByRole('button', { name:'Guardar perfil' }).click()
-    await a.getByRole('button', { name:'Alimentación', exact:true }).click()
+    await a.getByRole('button', { name:'Menú', exact:true }).click()
     const completed = a.getByRole('checkbox', { name:'Cumplida' }).first()
     await completed.click()
     await expect(completed).toBeChecked()
 
-    await a.getByRole('button', { name:'Supermercado', exact:true }).click()
-    await b.getByRole('button', { name:'Supermercado', exact:true }).click()
+    await a.getByRole('button', { name:'Compras', exact:true }).click()
+    await b.getByRole('button', { name:'Compras', exact:true }).click()
     const product = 'Producto compartido ' + suffix
     await a.getByLabel('Producto', { exact:true }).fill(product)
     await a.getByRole('button', { name:'Agregar', exact:true }).click()
@@ -67,7 +68,7 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
 
     await b.getByRole('button', { name:'Inicio', exact:true }).click()
     await expect(b.getByRole('progressbar', { name:'En pareja' })).toHaveAttribute('value','1', { timeout:15000 })
-    await b.getByRole('button', { name:'Configuración', exact:true }).click()
+    await b.getByRole('button', { name:'Ajustes', exact:true }).click()
     await expect(b.getByLabel('Objetivo personal')).toHaveValue('')
     const cached = await b.evaluate(async () => {
       await navigator.serviceWorker.ready
