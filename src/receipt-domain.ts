@@ -64,8 +64,17 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
   const warnings: string[] = []
   if (confidence !== undefined && confidence < 80) warnings.push('OCR de baja confianza (' + Math.round(confidence) + '%). Contrasta los datos con el original.')
   let unidentified = 0
+  let quantityFirst = false
+  let taxIncluded = false
+  let productsEnded = false
   for (const original of text.split(/\r?\n/).map(line => line.trim().replace(/(\d)\s*([.,])\s*(?=\d{1,3}(?!\d))/g, '$1$2')).filter(Boolean)) {
     const key = normalized(original)
+    if (/^(?:cant|cantidad)\b.*\b(?:descripcion|descrip|producto)\b/.test(key) && /\b(?:monto|total|importe)\b/.test(key)) {
+      quantityFirst = true
+      productsEnded = false
+      receipt.lines = []
+      continue
+    }
     if (!receipt.merchant && /^(mercado|supermercado|carniceria|verduleria|super|minisuper|pulperia)\b/.test(key)) {
       receipt.merchant = original.replace(/\s+/g, ' ')
       continue
@@ -80,7 +89,9 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
     const number = original.match(/(?:factura(?:\s+electr[oó]nica)?|consecutivo|comprobante|ticket)\s*(?:n(?:[oº°.]|úmero)*\s*)?[#:=-]?\s*(\d[\d-]{2,})\s*$/i)
     if (number && !receipt.number) { receipt.number = number[1]; continue }
     const header = /^(sub\s?total|total(?: a pagar| pagado| factura| general)?|monto total|iva|impuestos?|descuentos?|total descuentos?|total impuestos?|total iva)\b/.test(key)
-    const amountMatch = header ? original.match(headerAmount) : productAmount(original)
+    const taxCode = quantityFirst && !header && /\d[.,]\d{2}\s+(?:[GgBb*]|\d{1,2})\s*$/.test(original)
+    const productText = taxCode ? original.replace(/\s+(?:[GgBb*]|\d{1,2})\s*$/,'') : original
+    const amountMatch = header ? original.match(headerAmount) : productAmount(productText)
     const amount = amountMatch ? localNumber(amountMatch[0]) : null
     if (header) {
       const last = receipt.lines.at(-1)
@@ -90,17 +101,30 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
         continue
       }
       if (amount !== null && !/^total (?:articulos|productos|unidades|exento|gravado)\b/.test(key)) {
-        if (/^sub/.test(key)) receipt.subtotal = amount
+        if (/^total\s*\+\s*i[va]+\b/i.test(original)) {
+          receipt.total = amount
+          taxIncluded = true
+        } else if (/^sub/.test(key)) receipt.subtotal = amount
         else if (/\b(iva|impuesto|impuestos)\b/.test(key)) receipt.tax = Math.abs(amount)
         else if (/\bdescuentos?\b/.test(key)) receipt.discount = Math.abs(amount)
         else receipt.total = amount
       }
+      if (quantityFirst && /^(total|monto total)\b/.test(key)) {
+        quantityFirst = false
+        productsEnded = true
+      }
       continue
     }
-    if (/^(fecha|hora|factura|consecutivo|comprobante|cedula|clave|caja|cajero|tel|telefono|direccion|efectivo|tarjeta|vuelto|cambio|gracias|codigo|descripcion|cantidad|precio|forma de pago|sinpe|cliente|autorizacion|iva|impuesto|descuento|ticket)\b/.test(key)) continue
+    if (productsEnded || /^(fecha|hora|factura|consecutivo|comprobante|cedula|clave|caja|cajero|tel|telefono|direccion|efectivo|tarjeta|pago|medio de pago|vuelto|cambio|gracias|codigo|descripcion|cantidad|precio|forma de pago|sinpe|cliente|autorizacion|iva|impuesto|descuento|ticket)\b/.test(key)) continue
     if (amountMatch && amount !== null && /[a-záéíóúñ]/i.test(original.slice(0, amountMatch.index))) {
-      let body = original.slice(0, amountMatch.index).trim().replace(/^\d{6,}\s+/, '')
+      let body = productText.slice(0, amountMatch.index).trim().replace(/^\d{6,}\s+/, '')
       const row = blankLine()
+      if (quantityFirst) {
+        const leading = body.match(/^(\d+(?:[.,]\d+)?)\s+(?=[a-záéíóúñ])/i)
+        if (!leading) { unidentified++; continue }
+        row.quantity = localNumber(leading[1],true)
+        body = body.slice(leading[0].length)
+      }
       const weighed = body.match(/\b(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|und?|unidad(?:es)?)\b(?:\s*(?:x|×|@)\s*((?:₡\s*)?\d[\d.,]*))?/i)
       const count = body.match(/^\s*(\d+(?:[.,]\d+)?)\s*[x×]\s*/i)
       if (weighed) {
@@ -138,6 +162,7 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
       receipt.merchant = original.replace(/\s+/g, ' ')
     } else unidentified++
   }
+  if (taxIncluded) receipt.mode = 'net'
   if (receipt.total === null) warnings.push('No se pudo verificar el total en el texto extraído.')
   if (receipt.total !== null && receipt.lines.length) {
     const sum = rounded(receipt.lines.reduce((total, line) => total + (line.amount ?? 0), 0))

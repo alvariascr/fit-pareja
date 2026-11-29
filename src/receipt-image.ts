@@ -2,6 +2,25 @@ export type Point = { x:number; y:number }
 export type ImageOptions = { rotation:number; contrast:boolean; corners:Point[] }
 export const noImageOptions: ImageOptions = { rotation:0, contrast:false, corners:[] }
 
+export async function decodeReceiptImage(file: File) {
+  try {
+    if (typeof createImageBitmap === 'function') {
+      const image = await createImageBitmap(file)
+      return { source:image, width:image.width, height:image.height, close:() => image.close() }
+    }
+  } catch { /* Some mobile browsers only decode JPEG through an HTML image. */ }
+  const url = URL.createObjectURL(file)
+  const image = new Image()
+  try {
+    await new Promise<void>((resolve,reject) => {
+      image.onload = () => resolve()
+      image.onerror = () => reject(new Error('El navegador no pudo abrir la foto. Exporta una copia JPG o PNG desde la galería.'))
+      image.src = url
+    })
+    return { source:image, width:image.naturalWidth, height:image.naturalHeight, close:() => URL.revokeObjectURL(url) }
+  } catch (error) { URL.revokeObjectURL(url); throw error }
+}
+
 export function project(corners: Point[]) {
   const [a,b,c,d] = corners
   const dx = b.x-c.x, dy = b.y-c.y, ex = d.x-c.x, ey = d.y-c.y
@@ -31,12 +50,12 @@ function canvas(width:number,height:number) {
 export async function prepareReceiptImage(file:File, options:ImageOptions) {
   if (!options.rotation && !options.contrast && !options.corners.length) return file
   if (options.corners.length && options.corners.length !== 4) throw new Error('Completa las cuatro esquinas o borra el recorte antes de escanear.')
-  const bitmap = await createImageBitmap(file)
+  const bitmap = await decodeReceiptImage(file)
   try {
     if (bitmap.width*bitmap.height > 24_000_000) throw new Error('La edición admite imágenes de hasta 24 megapíxeles. Puedes usar el original.')
     let image = canvas(bitmap.width,bitmap.height)
     const context = image.getContext('2d',{ willReadFrequently:true })!
-    context.drawImage(bitmap,0,0)
+    context.drawImage(bitmap.source,0,0)
     if (options.corners.length) {
       const [a,b,c,d] = options.corners
       const distance = (p:Point,q:Point) => Math.hypot((p.x-q.x)*bitmap.width,(p.y-q.y)*bitmap.height)

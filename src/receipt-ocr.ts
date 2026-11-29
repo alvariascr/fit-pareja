@@ -1,5 +1,6 @@
 import { parseReceipt, receiptFileTypes } from './receipt-domain'
 import { openReceiptWorker } from './receipt-worker'
+import { decodeReceiptImage } from './receipt-image'
 
 const pdfType = 'application/pdf'
 export const receiptFileLimit = 12 * 1024 * 1024
@@ -69,7 +70,7 @@ export async function scanReceipt(file: File, status: (message: string) => void)
         }
       } finally { await document.destroy() }
     } else {
-      const bitmap = await createImageBitmap(file)
+      const bitmap = await decodeReceiptImage(file)
       const scale = Math.min(1, 3200 / Math.max(bitmap.width, bitmap.height))
       const canvas = document.createElement('canvas')
       canvas.width = Math.ceil(bitmap.width * scale)
@@ -77,7 +78,7 @@ export async function scanReceipt(file: File, status: (message: string) => void)
       const context = canvas.getContext('2d')!
       context.fillStyle = '#fff'
       context.fillRect(0, 0, canvas.width, canvas.height)
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      context.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height)
       bitmap.close()
       raw = await recognize(canvas)
       canvas.width = canvas.height = 0

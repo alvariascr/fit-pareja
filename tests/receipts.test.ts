@@ -9,6 +9,17 @@ const sample = [
   'Subtotal 3.000,00', 'IVA 390,00', 'Descuento 100,00', 'TOTAL PAGADO ₡3.290,00',
 ].join('\n')
 
+test('lee columnas de verdulería y distingue código tributario de monto con IVA incluido', () => {
+  const receipt = parseReceipt([
+    'VERDULERIA FICTICIA','Fecha: 29/11/2026','REFERENCIA CLIENTE 1234',
+    'CANT. DESCRIPCIÓN MONTO TOTAL','0.46 CARNE MOLIDA 2,381.00 1',
+    '1.00 JUGO 6,500.00 G','TOTAL + IVA: 8,881.00','PAGO TARJETA: 8,881.00','VUELTO: 0.00',
+  ].join('\n')).receipt
+  expect(receipt.lines).toMatchObject([{name:'CARNE MOLIDA',quantity:.46,amount:2381},{name:'JUGO',amount:6500}])
+  expect(receipt).toMatchObject({total:8881,mode:'net'})
+  expect(validateReceipt(receipt).calculated).toBe(8881)
+})
+
 test('interpreta colones y cantidades sin confundir bebidas con frutas', () => {
   expect(localNumber('₡ 12 500,50')).toBe(12500.5)
   expect(localNumber('12,500.50')).toBe(12500.5)

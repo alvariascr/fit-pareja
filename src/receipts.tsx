@@ -76,7 +76,7 @@ export function Receipts({ w }: { w: Workspace }) {
       setUsedEngine(mode === 'vision' ? 'IA multimodal · Gemini' : 'OCR local · Tesseract')
       setScanWarnings(result.warnings)
     } catch (error) {
-      setMessage(error instanceof Error && (mode === 'vision' || /Selecciona|Divide|esquinas|megapíxeles|recorte/.test(error.message))
+      setMessage(error instanceof Error && (mode === 'vision' || /Selecciona|Divide|esquinas|megapíxeles|recorte|no pudo abrir la foto/.test(error.message))
         ? error.message : 'No se pudo leer el archivo. Prueba con otra imagen o ingresa la factura manualmente.')
     } finally { setBusy(false); setProgress('') }
   }
