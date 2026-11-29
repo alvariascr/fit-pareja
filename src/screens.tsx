@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Check, ClipboardList, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
-import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, shoppingTotals, slots, eligible, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
+import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, slots, eligible, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
 import { defaultPortion, groceries, library } from './catalog'
 import { Field, LineChart, Panel, Pose, Timer } from './ui'
 import type { Workspace } from './workspace'
+import { Receipts } from './receipts'
+import { Pantry, Prices } from './pantry'
+import { MenuSuggestions } from './menu-suggestions'
+import { missingGroceries, weeklyShoppingSpending } from './pantry-domain'
+import { receiptCategories, receiptMoney } from './receipt-domain'
 
 function values(event: FormEvent<HTMLFormElement>) {
   event.preventDefault()
@@ -14,7 +19,7 @@ const string = (form: FormData, name: string) => String(form.get(name) ?? '').tr
 export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
   const [message, setMessage] = useState('')
   async function generate() {
-    const items = groceries(Array.from({ length: 7 }, (_, day) => slots.map((_, slot) => w.meal(day, slot))).flat())
+    const items = missingGroceries(groceries(Array.from({ length: 7 }, (_, day) => slots.map((_, slot) => w.meal(day, slot))).flat()), w.lots, w.weekEnd)
     const missing = items.filter(item => !w.products.some(row => row.data.name.toLowerCase() === item.name.toLowerCase()))
     const saved = await w.saveMany('shopping', missing.map(data => ({ id: w.week + ':' + data.name, data })), 'insert-only')
     if (saved) setMessage(missing.length ? 'Se agregaron los ingredientes que faltaban.' : 'La lista ya contiene estos ingredientes.')
@@ -43,7 +48,8 @@ export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
         </article>
       })}</div>
     </Panel>
-    <Panel title="Compras del menú" description="Agrega los ingredientes que faltan y conserva los productos que ya editaste.">
+    <MenuSuggestions w={w}/>
+    <Panel title="Compras del menú" description="Descuenta el inventario compatible y conserva los productos que ya editaste.">
       <div className="actions"><button className="button" onClick={() => void generate()}><ClipboardList size={18}/> Generar lista semanal</button><button className="button secondary" onClick={openShop}>Ver compras</button></div>
       {message && <p role="status">{message}</p>}
     </Panel>
@@ -113,9 +119,19 @@ function ProductForm({ row, w }: { row: Row<'shopping'>; w: Workspace }) {
 }
 
 export function Shopping({ w }: { w: Workspace }) {
-  const totals = shoppingTotals(w.products.map(row => row.data))
+  const [section, setSection] = useState<'list' | 'stock' | 'prices'>('list')
+  const { totals, byCategory, unassigned, drinks } = weeklyShoppingSpending(w.products.map(row => row.data), w.receipts.filter(row => row.data.date >= w.week && row.data.date <= w.weekEnd).map(row => row.data))
   const budgets = [w.settings.meat, w.settings.produce]
   return <>
+    <Receipts w={w}/>
+    <nav className="actions" aria-label="Secciones del supermercado">
+      <button className="button secondary" aria-pressed={section === 'list'} onClick={() => setSection('list')}>Lista y presupuesto</button>
+      <button className="button secondary" aria-pressed={section === 'stock'} onClick={() => setSection('stock')}>Inventario</button>
+      <button className="button secondary" aria-pressed={section === 'prices'} onClick={() => setSection('prices')}>Precios</button>
+    </nav>
+    {section === 'stock' && <Pantry w={w}/>}
+    {section === 'prices' && <Prices w={w}/>}
+    {section === 'list' && <>
     <div className="summary-grid">{categories.map((category, index) => {
       const budget = budgets[index]
       const available = budget - totals[category]
@@ -124,6 +140,13 @@ export function Shopping({ w }: { w: Workspace }) {
         {budget !== undefined && <progress aria-label={'Presupuesto de ' + category} value={totals[category]} max={budget || 1}/>}
       </article>
     })}</div>
+    <Panel title="Gastos por categoría" description="Las facturas confirmadas se suman a las compras manuales. Si ya registraste una compra en la lista, quita su importe al confirmar la factura para evitar contarla dos veces.">
+      <p><strong>Bebidas</strong> · {receiptMoney(drinks)}</p>
+      <details><summary>Ver desglose de facturas</summary>
+        {receiptCategories.filter(category => category !== 'Bebidas').map(category => <p key={category}>{category} · {receiptMoney(byCategory[category])}</p>)}
+        {unassigned !== 0 && <p>Impuestos, descuentos o diferencias sin asignar · {receiptMoney(unassigned)}</p>}
+      </details>
+    </Panel>
     <Panel title="Agregar producto">
       <form className="form-grid" onSubmit={async event => {
         const form = event.currentTarget
@@ -143,6 +166,7 @@ export function Shopping({ w }: { w: Workspace }) {
     {categories.map(category => <Panel key={category} title={category}>
       {w.products.some(row => row.data.category === category) ? <div className="cards">{w.products.filter(row => row.data.category === category).map(row => <ProductForm key={row.id} row={row} w={w}/>)}</div> : <p className="muted">Aún no hay productos en esta categoría.</p>}
     </Panel>)}
+    </>}
   </>
 }
 

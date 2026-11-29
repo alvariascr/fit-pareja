@@ -48,7 +48,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Iniciar Supabase efímero
-        run: supabase start -x studio,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,realtime >/dev/null
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,realtime >/dev/null
       - name: Verificar dos sesiones de navegador
         run: |
           export VITE_SUPABASE_URL=http://127.0.0.1:54321

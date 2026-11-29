@@ -97,7 +97,7 @@ export function useStorage(user: string | null, couple: string | null, week: str
     return () => { ++readId.current; reading.current = null; clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [user, refresh])
 
-  function write<K extends Table>(table: K, items: Row<K>[], mode: 'upsert' | 'remove' | 'insert-only' = 'upsert'): Promise<boolean> {
+  function write<K extends Table>(table: K, items: Row<K>[], mode: 'upsert' | 'remove' | 'insert-only' | 'insert' | 'update' = 'upsert'): Promise<boolean> {
     if (!items.length) return Promise.resolve(true)
     setError('')
     const update = (previous: Rows, saved = items): Rows => mode === 'remove'
@@ -107,6 +107,8 @@ export function useStorage(user: string | null, couple: string | null, week: str
     if (!client) {
       try {
         const previous = demoRows.current
+        if (mode === 'update' && !previous[table].some(row => row.id === items[0].id && row.scope === items[0].scope)) return Promise.resolve(false)
+        if (mode === 'insert' && items.some(item => previous[table].some(row => row.id === item.id && row.scope === item.scope))) return Promise.resolve(false)
         const saved = mode === 'insert-only'
           ? items.filter(item => !previous[table].some(row => row.id === item.id && row.scope === item.scope))
           : items
@@ -129,8 +131,14 @@ export function useStorage(user: string | null, couple: string | null, week: str
         if (!alive.current || !session || !sessionId || session.user.id !== user || getSessionId(session.access_token) !== sessionId) return false
         const request = mode === 'remove'
           ? client.from(table).delete().eq('scope', items[0].scope).in('id', items.map(item => item.id)).select('id')
+          : mode === 'update' ? client.from(table).update({ data:items[0].data }).eq('scope',items[0].scope).eq('id',items[0].id).select('id')
+          : mode === 'insert' ? client.from(table).insert(items).select('id')
           : client.from(table).upsert(items, { onConflict: 'scope,id', ignoreDuplicates: mode === 'insert-only' }).select('id')
         const result = await request.setHeader('Authorization', 'Bearer ' + session.access_token)
+        if (mode === 'insert' && result.error?.code === '23505') {
+          if (alive.current) setError('Ya se registró esta factura.')
+          return false
+        }
         if (result.error || (mode !== 'insert-only' && result.data.length !== items.length)) throw result.error ?? new Error('Permiso insuficiente')
         const ids = new Set(result.data.map(row => row.id))
         if (alive.current) setRows(previous => update(previous, items.filter(item => ids.has(item.id))))

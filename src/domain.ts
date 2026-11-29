@@ -1,3 +1,5 @@
+import type { Movement, Receipt, Stock } from './receipt-domain'
+
 export const zone = 'America/Costa_Rica'
 export const money = new Intl.NumberFormat('es-CR', { style: 'currency', currency: 'CRC', maximumFractionDigits: 0 }).format
 export const slots = ['Desayuno', 'Merienda AM', 'Almuerzo', 'Merienda PM', 'Cena'] as const
@@ -24,6 +26,9 @@ export type Data = {
   meals: { recipe: string }
   recipes: { name: string; ingredients: string; steps: string }
   shopping: Product
+  receipts: Receipt
+  pantry_stock: Stock
+  pantry_movements: Movement
   workouts: { title: string; exercises: Exercise[] }
   settings: Settings
   profiles: Profile
@@ -36,10 +41,10 @@ export type Data = {
 export type Table = keyof Data
 export type Row<K extends Table> = { id: string; scope: string; data: Data[K] }
 export type Rows = { [K in Table]: Row<K>[] }
-export const shared = ['plans','meals','recipes','shopping','workouts','settings'] as const
+export const shared = ['plans','meals','recipes','shopping','receipts','pantry_stock','pantry_movements','workouts','settings'] as const
 export const personal = ['profiles','portions','activity_checks','exercise_logs','cardio','measurements'] as const
 export const tables = [...shared, ...personal]
-export const emptyRows = (): Rows => ({ plans: [], meals: [], recipes: [], shopping: [], workouts: [], settings: [], profiles: [], portions: [], activity_checks: [], exercise_logs: [], cardio: [], measurements: [] })
+export const emptyRows = (): Rows => ({ plans: [], meals: [], recipes: [], shopping: [], receipts: [], pantry_stock: [], pantry_movements: [], settings: [], workouts: [], profiles: [], portions: [], activity_checks: [], exercise_logs: [], cardio: [], measurements: [] })
 export const defaultSettings: Settings = { time: '16:30', meat: 15000, produce: 10000, preferences: 'Pechuga entera de pollo, res molida, cerdo, tilapia congelada, atún, huevos, arroz, frijoles, garbanzos, pasta, plátano maduro, tortillas de maíz, leche entera, avena, banano, papaya, fruta de temporada, chayote, zanahoria, vainica, tomate, repollo, pepino, lechuga, cebolla, chile dulce y aguacate.', equipment: 'Pesa rusa de 40 lb, barra, dos discos de 10 kg aprox., aro y cuadro de pilates.' }
 export const defaultProfile = (name: string): Profile => ({ name, goals: '', restrictions: '', approved: [] })
 export function pace({ km, minutes }: Cardio) {
