@@ -7,6 +7,7 @@ export type Unit = typeof units[number]
 export type Line = {
   id: string; name: string; category: ReceiptCategory; quantity: number | null; weight: number | null; unit: Unit | ''; unitPrice: number | null;
   kgPrice: number | null; discount: number | null; tax: number | null; amount: number | null;
+  originalName?: string; review?: string[];
 }
 export type Receipt = {
   merchant: string; date: string; number: string; subtotal: number | null; total: number | null;
@@ -165,6 +166,9 @@ export function validateReceipt(receipt: Receipt) {
   const tax = receipt.tax ?? receipt.lines.reduce((total, line) => total + (line.tax ?? 0), 0)
   const discount = receipt.discount ?? receipt.lines.reduce((total, line) => total + (line.discount ?? 0), 0)
   const calculated = rounded(receipt.mode === 'gross' ? sum + tax - discount : sum)
+  if (receipt.mode === 'gross' && receipt.total !== null && Math.abs(sum - receipt.total) <= 0.01 && Math.abs(calculated - sum) > 0.01) {
+    errors.push('Los importes ya coinciden con el total. Revisa si incluyen IVA antes de confirmar.')
+  }
   if (receipt.mode === 'gross' && receipt.subtotal !== null && Math.abs(receipt.subtotal - sum) > 0.01) warnings.push('Los importes de los productos difieren del subtotal.')
   if (receipt.total !== null && Math.abs(calculated - receipt.total) > 0.01) warnings.push('Diferencia con el total pagado: ₡' + rounded(receipt.total - calculated).toFixed(2) + '.')
   return { errors, warnings, sum, calculated }

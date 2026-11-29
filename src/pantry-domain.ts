@@ -69,3 +69,23 @@ export function weeklyShoppingSpending(products: Product[], receipts: Receipt[])
   totals.Despensa += byCategory['Granos y despensa'] + byCategory['Huevos y lácteos']
   return { totals, byCategory, unassigned, drinks:byCategory.Bebidas + drinks.reduce((sum, product) => sum + (product.bought ? product.price : 0),0) }
 }
+
+export function coveredShoppingRows(products: { id:string; data:Product }[], purchased: Lot[]) {
+  const remaining = purchased.map(lot => ({ ...lot, available:lot.quantity }))
+  const covered = new Set<string>()
+  for (const { id,data } of products) {
+    if (data.bought) continue
+    const candidates = remaining.filter(lot => sameIngredient(data.name,lot.name))
+    if (candidates.reduce((sum,lot) => sum+compatibleAmount(lot,data),0)+1e-9 < data.quantity) continue
+    covered.add(id)
+    let need = data.quantity
+    for (const lot of candidates) {
+      const available = compatibleAmount(lot,data)
+      if (available <= 0 || need <= 0) continue
+      const used = Math.min(need,available)
+      lot.available *= 1-used/available
+      need -= used
+    }
+  }
+  return covered
+}

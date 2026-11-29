@@ -93,9 +93,10 @@ export function Training({ w }: { w: Workspace }) {
 
 function ProductForm({ row, w }: { row: Row<'shopping'>; w: Workspace }) {
   const product = row.data
+  const covered = w.covered.has(row.id)
   const [draft, setDraft] = useState<{ quantity?: string; unit?: string; price?: string; bought?: boolean }>({})
   const [saving, setSaving] = useState(false)
-  return <form className={'product ' + (product.bought ? 'bought' : '')} onSubmit={async event => {
+  return <form className={'product ' + (product.bought || covered ? 'bought' : '')} onSubmit={async event => {
     event.preventDefault()
     setSaving(true)
     try {
@@ -107,7 +108,8 @@ function ProductForm({ row, w }: { row: Row<'shopping'>; w: Workspace }) {
     } finally { setSaving(false) }
   }}>
     <fieldset disabled={saving}>
-    <label className="check product-name"><input type="checkbox" checked={draft.bought ?? product.bought} onChange={event => setDraft({ ...draft, bought: event.target.checked })}/>{product.name}</label>
+    <label className="check product-name"><input type="checkbox" disabled={covered} checked={covered || (draft.bought ?? product.bought)} onChange={event => setDraft({ ...draft, bought: event.target.checked })}/>{product.name}</label>
+    {covered && <p className="muted">Comprado según factura confirmada</p>}
     <div className="product-fields">
       <Field label="Cantidad"><input type="number" min="0.01" max="10000" step="0.01" required value={draft.quantity ?? product.quantity} onChange={event => setDraft({ ...draft, quantity: event.target.value })}/></Field>
       <Field label="Unidad"><input required maxLength={30} value={draft.unit ?? product.unit} onChange={event => setDraft({ ...draft, unit: event.target.value })}/></Field>

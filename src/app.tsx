@@ -72,7 +72,7 @@ function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void })
   const day = dayIndex(w.date)
   const workout = w.workout(day)
   const pending = slots.filter((_, index) => !w.done(w.date + ':meal:' + index)).length
-  const groceryCount = w.products.filter(row => !row.data.bought).length
+  const groceryCount = w.products.filter(row => !row.data.bought && !w.covered.has(row.id)).length
   return <>
     <div className="hero">
       <div className="hero-inner"><span className="hero-date"><CalendarDays size={16}/>{niceDate(w.date)}</span>

@@ -2,6 +2,7 @@ import { addDays, defaultProfile, defaultSettings, demoUsers, personal, shared, 
 import { checklist, templateMeal, templateWorkout } from './catalog'
 import type { Storage } from './storage'
 import { getLots } from './receipt-domain'
+import { coveredShoppingRows } from './pantry-domain'
 
 export function workspace(store: Storage, user: string, couple: string | null, week: string, date: string, seats: number) {
   const { rows } = store
@@ -38,12 +39,15 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   const receipts = rows.receipts.filter(row => row.scope === couple)
   const stock = rows.pantry_stock.filter(row => row.scope === couple)
   const lots = getLots(receipts, stock, rows.pantry_movements.filter(row => row.scope === couple))
+  const products = rows.shopping.filter(row => row.scope === couple && row.id.startsWith(week + ':'))
+  const covered = coveredShoppingRows(products,lots.filter(lot => lot.id.includes(':') && lot.date >= week && lot.date <= weekEnd))
   return {
     rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, update, remove, done, receipts, stock, lots,
     mark: (id: string, value: boolean) => save('activity_checks', id, { done: value, week }),
     meal: (day: number, slot: number) => own('meals', addDays(week, day) + ':meal:' + slot)?.recipe ?? templateMeal(template, day, slot),
     workout,
-    products: rows.shopping.filter(row => row.scope === couple && row.id.startsWith(week + ':')),
+    products,
+    covered,
     profile,
     settings: own('settings', 'current') ?? defaultSettings,
     ownDone: ids.filter(done).length,
