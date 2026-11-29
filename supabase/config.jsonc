@@ -1,0 +1,25 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "fit-pareja",
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public"],
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "major_version": 17,
+    "migrations": { "enabled": true },
+    "seed": { "enabled": false }
+  },
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:4173/fit-pareja/",
+    "additional_redirect_urls": ["http://127.0.0.1:4173/fit-pareja/", "http://localhost:5173/fit-pareja/"],
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "rate_limit": { "email_sent": 20 },
+    "email": { "enabled": true, "enable_confirmations": true }
+  }
+}
