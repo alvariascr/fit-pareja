@@ -104,7 +104,7 @@ progress::-webkit-progress-bar { background: var(--soft); }
 progress::-webkit-progress-value { background: #42a879; border-radius: 999px; }
 progress::-moz-progress-bar { background: #42a879; border-radius: 999px; }
 .field { display: grid; gap: 5px; font-size: .91rem; font-weight: 660; align-content: start; }
-input:not([type="checkbox"]), select, textarea { width: 100%; min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); padding: 7px 8px; font-size: 1rem; font-weight: 460; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { width: 100%; min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); padding: 7px 8px; font-size: 1rem; font-weight: 460; }
 select { cursor: pointer; }
 textarea { min-height: 80px; resize: vertical; }
 input[type="checkbox"] { width: 19px; height: 19px; flex: 0 0 auto; accent-color: var(--accent); }
@@ -163,4 +163,5 @@ details p { margin-top: 7px; }
 .receipt-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow-y: auto; background: var(--soft); border-radius: 10px; padding: 12px; }
 .suggestion { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .suggestion span { display: flex; gap: 8px; align-items: center; }
+.suggestion input { width: 18px; height: 18px; flex: 0 0 18px; accent-color: var(--accent); }
 .actions button[aria-pressed='true'] { background: var(--button); color: var(--on-button); }

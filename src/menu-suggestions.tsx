@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { defaultPortion, groceries, library } from './catalog'
-import { dateKey, dayIndex, shoppingTotals, slots } from './domain'
-import { compatibleAmount, missingGroceries, productUnit, sameIngredient, weeklyReceiptTotals } from './pantry-domain'
+import { dateKey, dayIndex, slots } from './domain'
+import { compatibleAmount, missingGroceries, productUnit, sameIngredient, weeklyShoppingSpending } from './pantry-domain'
 import { classify, normalized, priceEntries, receiptMoney, type Lot } from './receipt-domain'
 import { Field, Panel } from './ui'
 import type { Workspace } from './workspace'
@@ -26,10 +26,9 @@ export function MenuSuggestions({ w }: { w: Workspace }) {
   const effectiveDate = w.date < dateKey() ? dateKey() : w.date
   const lots = w.lots.filter(lot => lot.date <= effectiveDate && (!lot.expiry || lot.expiry >= effectiveDate) && lot.available > 0)
   const observed = priceEntries(w.receipts.map(row => row.data))
-  const weeklyReceipts = weeklyReceiptTotals(w.receipts.filter(row => row.data.date >= w.week && row.data.date <= w.weekEnd).map(row => row.data)).byCategory
-  const manual = shoppingTotals(w.products.map(row => row.data))
-  const meatBudget = w.settings.meat - manual.Carnes - weeklyReceipts['Carnes y pescado']
-  const produceBudget = w.settings.produce - manual['Frutas y vegetales'] - weeklyReceipts.Frutas - weeklyReceipts.Vegetales
+  const { totals } = weeklyShoppingSpending(w.products.map(row => row.data), w.receipts.filter(row => row.data.date >= w.week && row.data.date <= w.weekEnd).map(row => row.data))
+  const meatBudget = w.settings.meat - totals.Carnes
+  const produceBudget = w.settings.produce - totals['Frutas y vegetales']
   const goals = normalized(w.profile.goals)
   const exclusions = [...w.settings.preferences.matchAll(/(?:excluir|evitar|sin)\s+([^.;\n]+)/gi)]
     .flatMap(match => match[1].split(/,| y /i)).map(item => item.trim()).filter(Boolean)

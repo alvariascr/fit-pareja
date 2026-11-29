@@ -123,10 +123,10 @@ test('PDF digital extrae campos sin OCR y conserva el formulario editable', asyn
   await expect(page.getByRole('button',{name:'Confirmar factura'})).toBeDisabled()
 })
 
-test('PDF con una imagen usa OCR para leer productos', async ({ page, context }) => {
+test('PDF híbrido usa OCR para leer una tabla de productos en imagen', async ({ page, context }) => {
   const sheet = await context.newPage()
   const photo = await receiptPhoto(sheet,'2026-11-29')
-  await sheet.setContent('<img style="width:100%" src="data:image/png;base64,' + photo.buffer.toString('base64') + '">')
+  await sheet.setContent('<p>Encabezado con texto seleccionable de una factura emitida el 29/11/2026</p><img style="width:100%" src="data:image/png;base64,' + photo.buffer.toString('base64') + '">')
   await sheet.locator('img').evaluate((image: HTMLImageElement) => image.decode())
   const buffer = await sheet.pdf({ format:'A4' })
   await sheet.close()
@@ -136,4 +136,19 @@ test('PDF con una imagen usa OCR para leer productos', async ({ page, context })
   await page.getByLabel('Cargar foto o PDF').setInputFiles({name:'escaneo-ficticio.pdf',mimeType:'application/pdf',buffer})
   await expect(page.getByLabel('Establecimiento')).toHaveValue(/MERCADO FICTICIO/i,{timeout:45000})
   await expect(page.getByLabel('Producto 1',{exact:true})).toHaveValue(/POLLO/i)
+})
+
+test('permite reintentar si falla la descarga del idioma OCR', async ({ page, context }) => {
+  test.setTimeout(120000)
+  await context.route('**/ocr/spa.traineddata.gz', route => route.fulfill({status:503,body:'Sin conexión'}))
+  await page.goto('./')
+  const photo = await receiptPhoto(page,'2026-11-29')
+  await page.getByRole('button',{name:'Compras',exact:true}).click()
+  await page.getByRole('button',{name:'Escanear factura'}).click()
+  const file = page.getByLabel('Cargar foto o PDF')
+  await file.setInputFiles(photo)
+  await expect(page.getByText(/No se pudo leer el archivo/)).toBeVisible({timeout:55000})
+  await context.unroute('**/ocr/spa.traineddata.gz')
+  await file.setInputFiles(photo)
+  await expect(page.getByLabel('Producto 1',{exact:true})).toHaveValue(/POLLO/i,{timeout:55000})
 })

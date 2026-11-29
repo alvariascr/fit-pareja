@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Check, ClipboardList, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
-import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, shoppingTotals, slots, eligible, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
+import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, slots, eligible, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
 import { defaultPortion, groceries, library } from './catalog'
 import { Field, LineChart, Panel, Pose, Timer } from './ui'
 import type { Workspace } from './workspace'
 import { Receipts } from './receipts'
 import { Pantry, Prices } from './pantry'
 import { MenuSuggestions } from './menu-suggestions'
-import { missingGroceries, weeklyReceiptTotals } from './pantry-domain'
-import { classify, receiptCategories, receiptMoney } from './receipt-domain'
+import { missingGroceries, weeklyShoppingSpending } from './pantry-domain'
+import { receiptCategories, receiptMoney } from './receipt-domain'
 
 function values(event: FormEvent<HTMLFormElement>) {
   event.preventDefault()
@@ -120,15 +120,7 @@ function ProductForm({ row, w }: { row: Row<'shopping'>; w: Workspace }) {
 
 export function Shopping({ w }: { w: Workspace }) {
   const [section, setSection] = useState<'list' | 'stock' | 'prices'>('list')
-  const products = w.products.map(row => row.data)
-  const totals = shoppingTotals(products)
-  const { byCategory, unassigned } = weeklyReceiptTotals(w.receipts.filter(row => row.data.date >= w.week && row.data.date <= w.weekEnd).map(row => row.data))
-  const manualDrinks = products.filter(product => product.bought && classify(product.name) === 'Bebidas')
-  for (const product of manualDrinks) totals[product.category] -= product.price
-  totals.Carnes += byCategory['Carnes y pescado']
-  totals['Frutas y vegetales'] += byCategory.Frutas + byCategory.Vegetales
-  totals.Despensa += byCategory['Granos y despensa'] + byCategory['Huevos y lácteos']
-  const drinks = byCategory.Bebidas + manualDrinks.reduce((sum,product) => sum + product.price,0)
+  const { totals, byCategory, unassigned, drinks } = weeklyShoppingSpending(w.products.map(row => row.data), w.receipts.filter(row => row.data.date >= w.week && row.data.date <= w.weekEnd).map(row => row.data))
   const budgets = [w.settings.meat, w.settings.produce]
   return <>
     <Receipts w={w}/>

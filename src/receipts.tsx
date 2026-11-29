@@ -64,19 +64,18 @@ export function Receipts({ w }: { w: Workspace }) {
       return
     }
     const id = crypto.randomUUID()
+    const attachment = connected && keepFile && file ? w.couple + '/' + id : undefined
     const record = { ...draft, merchant:draft.merchant.trim(), number:draft.number.trim(), identity,
-      lines:draft.lines.map(line => ({ ...line, name:line.name.trim() })) }
+      attachment, lines:draft.lines.map(line => ({ ...line, name:line.name.trim() })) }
     setBusy(true); setMessage('')
     try {
       if (!await w.saveMany('receipts', [{ id, data:record }], 'insert')) return
-      let fileSaved = true
-      if (connected && keepFile && file) {
-        const path = w.couple + '/' + id
-        fileSaved = await uploadReceipt(path, file) && await w.save('receipts', id, { ...record, attachment:path })
-        if (!fileSaved) await deleteReceiptFile(path)
-      }
+      const fileSaved = !attachment || (file && await uploadReceipt(attachment, file))
+      const cleanup = !fileSaved && attachment ? await deleteReceiptFile(attachment) && await w.update('receipts', id, { ...record, attachment:undefined }) : false
       reset()
-      setMessage(fileSaved ? 'Factura confirmada. Se actualizaron el gasto y el inventario.' : 'Factura confirmada. No se pudo conservar el archivo original.')
+      setMessage(fileSaved ? 'Factura confirmada. Se actualizaron el gasto y el inventario.'
+        : cleanup ? 'Factura confirmada. No se pudo conservar el archivo original.'
+        : 'Factura confirmada. La carga del original no se pudo verificar. Puedes reintentar eliminarlo desde el historial.')
     } catch { setMessage('Revisa el historial antes de volver a intentar la operación.') }
     finally { setBusy(false) }
   }
@@ -86,7 +85,7 @@ export function Receipts({ w }: { w: Workspace }) {
     setBusy(true)
     try {
       if (record.attachment && !await deleteReceiptFile(record.attachment)) { setMessage('No se pudo eliminar el archivo. Inténtalo nuevamente.'); return }
-      const saved = onlyAttachment ? await w.save('receipts', id, { ...record, attachment:undefined }) : await w.remove('receipts', id)
+      const saved = onlyAttachment ? await w.update('receipts', id, { ...record, attachment:undefined }) : await w.remove('receipts', id)
       if (saved) setMessage(onlyAttachment ? 'Archivo eliminado.' : 'Factura eliminada.')
     } catch { setMessage('No se pudo completar la eliminación.') }
     finally { setBusy(false) }
@@ -103,6 +102,7 @@ export function Receipts({ w }: { w: Workspace }) {
       </div>
       {progress && <p role="status">{progress}</p>}
       {draft && validation && <form className="receipt-editor" onSubmit={event => void confirm(event)}>
+        <fieldset className="receipt-editor" disabled={busy}>
         <h3>Revisar antes de confirmar</h3>
         <div className="form-grid">
           <Field label="Establecimiento"><input required maxLength={120} value={draft.merchant} onChange={event => change({ ...draft, merchant:event.target.value })}/></Field>
@@ -142,6 +142,7 @@ export function Receipts({ w }: { w: Workspace }) {
         <label className="check"><input type="checkbox" required checked={checked} onChange={event => setChecked(event.target.checked)}/> Revisé los importes y los campos pendientes</label>
         <div className="actions"><button className="button" disabled={busy || !checked || validation.errors.length > 0}>Confirmar factura</button>
           <button type="button" className="button secondary" disabled={busy} onClick={reset}>Descartar revisión</button></div>
+        </fieldset>
       </form>}
     </>}
     <h3>Facturas de la semana</h3>

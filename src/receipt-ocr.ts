@@ -1,5 +1,5 @@
-import { createWorker, PSM } from 'tesseract.js'
 import { parseReceipt, receiptFileTypes } from './receipt-domain'
+import { openReceiptWorker } from './receipt-worker'
 
 const pdfType = 'application/pdf'
 export const receiptFileLimit = 12 * 1024 * 1024
@@ -11,18 +11,14 @@ export async function scanReceipt(file: File, status: (message: string) => void)
     throw new Error('Selecciona un PDF, JPG, PNG o WebP de hasta 12 MB.')
   }
   const assets = new URL(import.meta.env.BASE_URL + 'ocr/', window.location.origin).href
-  let worker: Awaited<ReturnType<typeof createWorker>> | undefined
+  let worker: ReturnType<typeof openReceiptWorker> | undefined
   const confidence: number[] = []
-  async function recognize(image: File | HTMLCanvasElement) {
-    worker ??= await createWorker('spa', 1, {
-      workerPath: assets + 'worker.min.js', langPath: assets, corePath: assets,
-      workerBlobURL: false, legacyCore: false, legacyLang: false,
-      logger: event => {
-        if (event.status === 'recognizing text') status('Reconociendo texto · ' + Math.round(event.progress * 100) + '%')
-      },
-    })
-    await worker.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: PSM.SINGLE_BLOCK })
-    const { data } = await worker.recognize(image)
+  async function recognize(image: HTMLCanvasElement) {
+    if (!worker) {
+      worker = openReceiptWorker(assets,status)
+      await worker.initialize()
+    }
+    const data = await worker.recognize(image)
     confidence.push(data.confidence)
     return data.text
   }
@@ -57,7 +53,7 @@ export async function scanReceipt(file: File, status: (message: string) => void)
               return spacer + item.str
             }).join('').trim()
           }).join('\n')
-          if (pageText.replace(/\s/g, '').length < 30 || !/\d/.test(pageText)) {
+          if (!parseReceipt(pageText).receipt.lines.length) {
             const size = page.getViewport({ scale: 1 })
             const viewport = page.getViewport({ scale: Math.min(3, 2700 / Math.max(size.height, size.width)) })
             const canvas = window.document.createElement('canvas')
@@ -90,5 +86,5 @@ export async function scanReceipt(file: File, status: (message: string) => void)
     const parsed = parseReceipt(raw, grade)
     parsed.receipt.fileHash = await hashFile(file)
     return { ...parsed, raw }
-  } finally { await worker?.terminate() }
+  } finally { worker?.terminate() }
 }

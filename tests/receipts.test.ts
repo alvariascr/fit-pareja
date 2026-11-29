@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { classify, getLots, localNumber, parseReceipt, priceEntries, receiptIdentity, receiptSpending, validateReceipt } from '../src/receipt-domain'
-import { missingGroceries } from '../src/pantry-domain'
+import { missingGroceries, sameIngredient, weeklyShoppingSpending } from '../src/pantry-domain'
 
 const sample = [
   'CARNICERÍA FICTICIA', 'Fecha: 29/11/2026', 'Factura No. 12345',
@@ -32,6 +32,16 @@ test('extrae, valida y contabiliza una factura ficticia', () => {
   expect(receiptIdentity({ ...receipt, merchant:'Carnicería ficticia' })).toBe(receiptIdentity(receipt))
   const decimals = parseReceipt('VENTA FICTICIA\nTOMATE 2 un x 400,00 800,00\nTotal 800,00').receipt
   expect(decimals.lines[0]).toMatchObject({ name:'TOMATE', amount:800, unitPrice:400 })
+  const grouped = parseReceipt('VENTA FICTICIA\nARROZ 2 un x 6.250,00 12 500,00\nTotal 12 500,00').receipt
+  expect(grouped.lines[0]).toMatchObject({ name:'ARROZ', amount:12500, unitPrice:6250 })
+})
+
+test('distingue ingredientes y descuenta las bebidas del presupuesto de comida', () => {
+  expect(sameIngredient('Tomate', 'Tomates frescos marca prueba')).toBe(true)
+  expect(sameIngredient('Frijoles', 'Frijol negro')).toBe(true)
+  expect(sameIngredient('Arroz', 'Harina de arroz')).toBe(false)
+  const water = { name:'Agua', unit:'unidad', quantity:1, price:2000, bought:true, category:'Carnes' as const }
+  expect(weeklyShoppingSpending([water],[])).toMatchObject({ drinks:2000, totals:{ Carnes:0 } })
 })
 
 test('descuenta inventario compatible, ignora vencidos y conserva precios comparables', () => {

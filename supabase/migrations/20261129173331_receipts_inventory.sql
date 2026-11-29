@@ -64,13 +64,14 @@ begin
     raise exception 'Movimiento inválido';
   end if;
   if position(':' in lot_id) = 0 then
-    select (data->>'quantity')::numeric into maximum from public.pantry_stock where scope = pair_id and id = lot_id;
+    select (data->>'quantity')::numeric into maximum from public.pantry_stock where scope = pair_id and id = lot_id for update;
   else
     select coalesce((a.item->>'weight')::numeric, (a.item->>'quantity')::numeric) into maximum
     from public.receipts r cross join lateral jsonb_array_elements(r.data->'lines') a(item)
     where r.scope = pair_id and r.id = split_part(lot_id, ':', 1) and a.item->>'id' = split_part(lot_id, ':', 2)
       and a.item->>'category' not in ('Otros', 'Limpieza')
-      and (a.item->>'weight' is not null or coalesce(a.item->>'unit', '') <> '');
+      and (a.item->>'weight' is not null or coalesce(a.item->>'unit', '') <> '')
+    for update of r;
   end if;
   if maximum is null or maximum <= 0 or consumed > maximum then raise exception 'Cantidad no disponible'; end if;
   insert into public.pantry_movements as movement (scope, id, data)

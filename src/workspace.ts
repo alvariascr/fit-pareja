@@ -16,6 +16,10 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   function save<K extends Table>(table: K, id: string, data: Data[K]) {
     return saveMany(table, [{ id, data }])
   }
+  function update<K extends Table>(table: K, id: string, data: Data[K]) {
+    const scope = scopeFor(table)
+    return scope ? store.write(table, [{ id, scope, data }], 'update') : Promise.resolve(false)
+  }
   function remove<K extends Table>(table: K, id: string) {
     const scope = scopeFor(table)
     const data = own(table, id)
@@ -35,7 +39,7 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   const stock = rows.pantry_stock.filter(row => row.scope === couple)
   const lots = getLots(receipts, stock, rows.pantry_movements.filter(row => row.scope === couple))
   return {
-    rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, remove, done, receipts, stock, lots,
+    rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, update, remove, done, receipts, stock, lots,
     mark: (id: string, value: boolean) => save('activity_checks', id, { done: value, week }),
     meal: (day: number, slot: number) => own('meals', addDays(week, day) + ':meal:' + slot)?.recipe ?? templateMeal(template, day, slot),
     workout,

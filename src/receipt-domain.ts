@@ -50,6 +50,14 @@ export function localNumber(token: string, quantity = false): number | null {
 const monetary = /(?:₡|CRC\s*)?-?\d+(?:(?:[.,]\d+)|(?: \d{3}(?!\d)))*/gi
 const trailingAmount = /(?:₡\s*|CRC\s*)?-?\d+(?:[.,]\d+|[\u00a0\u202f]\d{3}(?!\d))*\s*$/i
 const headerAmount = /(?:₡\s*|CRC\s*)?(?:-?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d+)*)\s*$/i
+function productAmount(line: string) {
+  const grouped = line.match(headerAmount)
+  if (grouped?.index && /\d \d{3}(?:[.,]\d{1,2})?\s*$/.test(grouped[0])) {
+    const before = line.slice(0,grouped.index)
+    if (/\s{2,}$|(?:[x×@])\s*(?:₡\s*)?\d[\d.,]*\s+$/.test(before)) return grouped
+  }
+  return line.match(trailingAmount)
+}
 export function parseReceipt(text: string, confidence?: number): { receipt: Receipt; warnings: string[] } {
   const receipt = blankReceipt()
   const warnings: string[] = []
@@ -71,7 +79,7 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
     const number = original.match(/(?:factura(?:\s+electr[oó]nica)?|consecutivo|comprobante|ticket)\s*(?:n(?:[oº°.]|úmero)*\s*)?[#:=-]?\s*(\d[\d-]{2,})\s*$/i)
     if (number && !receipt.number) { receipt.number = number[1]; continue }
     const header = /^(sub\s?total|total(?: a pagar| pagado| factura| general)?|monto total|iva|impuestos?|descuentos?|total descuentos?|total impuestos?|total iva)\b/.test(key)
-    const amountMatch = original.match(header ? headerAmount : trailingAmount)
+    const amountMatch = header ? original.match(headerAmount) : productAmount(original)
     const amount = amountMatch ? localNumber(amountMatch[0]) : null
     if (header) {
       const last = receipt.lines.at(-1)

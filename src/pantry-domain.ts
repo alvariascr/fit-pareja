@@ -1,14 +1,22 @@
-import type { Product } from './domain'
-import { normalized, receiptCategories, receiptSpending, rounded, type Lot, type Receipt, type ReceiptCategory, type Unit } from './receipt-domain'
+import { shoppingTotals, type Product } from './domain'
+import { classify, normalized, receiptCategories, receiptSpending, rounded, type Lot, type Receipt, type ReceiptCategory, type Unit } from './receipt-domain'
 
 const stopWords = new Set(['de','del','la','el','los','las','con','en'])
+const transformed = new Set(['harina','jugo','bebida','pure','salsa','caldo','sopa','extracto','concentrado','aceite','polvo','mezcla','refresco','nectar','crema'])
 function words(name: string) {
-  return normalized(name).split(' ').filter(word => !stopWords.has(word)).map(word => word.length > 4 ? word.replace(/(?:es|s)$/,'') : word)
+  return normalized(name).split(' ').filter(word => word && !stopWords.has(word))
+}
+function matchesWord(a: string, b: string) {
+  if (a === b) return true
+  const [short, long] = a.length < b.length ? [a,b] : [b,a]
+  return short.length > 2 && (long === short + 's' || (!/[aeiou]$/.test(short) && long === short + 'es'))
 }
 export function sameIngredient(ingredient: string, candidate: string) {
   const tokens = words(candidate)
   const required = words(ingredient)
-  return required.length > 0 && required.every(word => tokens.includes(word))
+  return required.length > 0
+    && !tokens.some(token => [...transformed].some(term => matchesWord(term,token)) && !required.some(word => matchesWord(word,token)))
+    && required.every(word => tokens.some(token => matchesWord(word,token)))
 }
 
 export function productUnit(unit: string): Unit | '' {
@@ -50,4 +58,14 @@ export function weeklyReceiptTotals(receipts: Receipt[]) {
     unassigned += remaining
   }
   return { byCategory, unassigned:rounded(unassigned) }
+}
+
+export function weeklyShoppingSpending(products: Product[], receipts: Receipt[]) {
+  const drinks = products.filter(product => classify(product.name) === 'Bebidas')
+  const totals = shoppingTotals(products.filter(product => classify(product.name) !== 'Bebidas'))
+  const { byCategory, unassigned } = weeklyReceiptTotals(receipts)
+  totals.Carnes += byCategory['Carnes y pescado']
+  totals['Frutas y vegetales'] += byCategory.Frutas + byCategory.Vegetales
+  totals.Despensa += byCategory['Granos y despensa'] + byCategory['Huevos y lácteos']
+  return { totals, byCategory, unassigned, drinks:byCategory.Bebidas + drinks.reduce((sum, product) => sum + (product.bought ? product.price : 0),0) }
 }
