@@ -58,7 +58,7 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
   for (const original of text.split(/\r?\n/).map(line => line.trim().replace(/(\d)\s*([.,])\s*(?=\d{1,3}(?!\d))/g, '$1$2')).filter(Boolean)) {
     const key = normalized(original)
     if (!receipt.merchant && /^(mercado|supermercado|carniceria|verduleria|super|minisuper|pulperia)\b/.test(key)) {
-      receipt.merchant = original
+      receipt.merchant = original.replace(/\s+/g, ' ')
       continue
     }
     const date = original.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b|\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/)
@@ -121,12 +121,12 @@ export function parseReceipt(text: string, confidence?: number): { receipt: Rece
         body = columns.join(' ')
       }
       if (!/[a-záéíóúñ]/i.test(body)) { unidentified++; continue }
-      row.name = body
+      row.name = body.replace(/\s+/g, ' ')
       row.category = classify(body)
       row.amount = amount
       receipt.lines.push(row)
     } else if (!receipt.merchant && /[a-záéíóúñ]/i.test(original) && !original.match(monetary)) {
-      receipt.merchant = original
+      receipt.merchant = original.replace(/\s+/g, ' ')
     } else unidentified++
   }
   if (receipt.total === null) warnings.push('No se pudo verificar el total en el texto extraído.')
