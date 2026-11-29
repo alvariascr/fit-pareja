@@ -58,7 +58,7 @@ Las migraciones habilitan RLS y permisos explícitos. La extensión de facturas 
 
 En el repositorio, selecciona **Settings → Pages → Source → GitHub Actions**. Define las dos variables `VITE_SUPABASE_…` en **Settings → Secrets and variables → Actions → Variables**. Son valores publicables que Vite incorpora al frontend. Si quedan vacías, Pages compila la demo.
 
-El [workflow de Pages](.github/workflows/pages.yml) verifica las pull requests y publica desde `main`. La PWA usa el manifest y el service worker de `/fit-pareja/`. Desde el navegador móvil puedes instalarla con **Añadir a pantalla de inicio** o su opción equivalente. Sin red, la demo permite seguir trabajando con sus datos ficticios. El modo conectado recupera los registros personales desde Supabase cuando hay conexión.
+El [workflow de Pages](.github/workflows/pages.yml) se ejecuta con cada push a `main` y publica cuando pasan la compilación y las pruebas, incluida la integración con Supabase efímero. La PWA usa el manifest y el service worker de `/fit-pareja/`. Desde el navegador móvil puedes instalarla con **Añadir a pantalla de inicio** o su opción equivalente. Sin red, la demo permite seguir trabajando con sus datos ficticios. El modo conectado recupera los registros personales desde Supabase cuando hay conexión.
 
 ## Pruebas
 
