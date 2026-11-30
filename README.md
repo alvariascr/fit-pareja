@@ -31,13 +31,13 @@ Abre la dirección de Vite con la ruta `/fit-pareja/`. Sin variables de Supabase
 
 PDF.js extrae texto y renderiza páginas escaneadas para Tesseract.js. El OCR local no tiene cargo por escaneo y su primera carga requiere conexión. **Ver original y preparar imagen** permite consultar la foto y elegir sus cuatro esquinas para recortar y corregir perspectiva, girarla o mejorar el contraste. La edición conserva la densidad de píxeles del recorte y exporta en PNG sin pérdida. El límite de edición es 24 megapíxeles. **Volver a escanear** vuelve a procesar el original con los ajustes seleccionados. Los resultados aparecen en tarjetas editables.
 
-### Activar IA multimodal en el Supabase exclusivo de FIT Pareja
+### Activar IA multimodal para FIT Pareja
 
 Se evaluaron [OpenAI con visión](https://developers.openai.com/api/docs/guides/images-vision) y [Gemini con JSON estructurado](https://ai.google.dev/gemini-api/docs/structured-output). Se implementó Gemini 2.5 Flash-Lite por su costo para uso esporádico. El adaptador de proveedor está separado del contrato de datos y de la interfaz. Según la tarifa estándar consultada el 29 de noviembre de 2026, el modelo cuesta USD 0,10 por millón de tokens de entrada de texto e imagen y USD 0,40 por millón de tokens de salida. A modo ilustrativo, 2.000 tokens de entrada y 1.000 de salida cuestan USD 0,0006 por escaneo. El costo real depende de la imagen, el modelo y el consumo. Para facturas reales usa un proyecto de pago y revisa las condiciones de tratamiento de imágenes. [Tarifas y condiciones de Gemini](https://ai.google.dev/gemini-api/docs/pricing#gemini-2.5-flash-lite)
 
-1. Configura el Supabase de FIT Pareja y aplica las migraciones con la sección siguiente. Vincula ambas cuentas. Copia el UUID de esa pareja desde `public.couples` del proyecto dedicado.
+1. Aplica las migraciones de FIT Pareja con la sección siguiente. Vincula ambas cuentas y copia el UUID de esa pareja desde `public.couples`.
 2. Crea una clave de Gemini en [Google AI Studio](https://aistudio.google.com/api-keys). En el panel **Edge Functions → Secrets** de Supabase agrega `GEMINI_API_KEY` y `RECEIPT_VISION_COUPLE_ID` con el UUID anterior. Opcionalmente establece `RECEIPT_VISION_MODEL` para usar otro modelo Gemini compatible con visión y el mismo contrato, y `RECEIPT_VISION_ORIGIN` para cambiar el origen web autorizado. El origen predeterminado es `https://alvariascr.github.io`.
-3. Desde este repositorio despliega la función al proyecto exclusivo con `supabase functions deploy scan-receipt --project-ref TU_PROYECTO_FIT_PAREJA --no-verify-jwt`. Esta función verifica por sí misma la sesión llamando al servicio Auth y autoriza la pareja en PostgreSQL antes de consumir cuota. Conserva los secretos fuera de Git y de las variables `VITE_*`.
+3. Desde este repositorio despliega la función con `supabase functions deploy scan-receipt --remote=ekwrhzwgeursqizhhsap --no-verify-jwt`. La función verifica la sesión en Auth y autoriza a la pareja en PostgreSQL antes de consumir cuota. Conserva los secretos fuera de Git y de las variables `VITE_*`.
 4. En Compras elige **IA multimodal · Gemini**, selecciona la foto y pulsa **Escanear archivo seleccionado**. Esta acción envía los píxeles de la imagen a Gemini. El análisis no conserva el original en Supabase. Guardarlo en el historial sigue siendo opcional al confirmar la factura.
 
 La IA acepta JPEG, PNG y WebP de hasta 10 MiB, con hasta 150 productos y 8.192 tokens de salida. La pareja comparte 12 intentos diarios, con reinicio a medianoche de Costa Rica. Un intento reservado puede consumir cuota incluso si el proveedor falla. El PDF conserva su flujo local. Si falta una configuración de IA o el proveedor no está disponible, la app informa del fallo y permite usar Tesseract.
@@ -46,18 +46,17 @@ En la demo, solo se guardan los datos confirmados en el navegador. En una cuenta
 
 ## Conectar un proyecto de Supabase
 
-Usa un proyecto exclusivo para FIT Pareja. Instala la [CLI de Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.4.0 o posterior y aplica la migración al proyecto:
+En producción, FIT Pareja usa el proyecto compartido de Control Ganado, referencia `ekwrhzwgeursqizhhsap`. Usa la [CLI de Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.4.0 o posterior. Revisa la simulación y aplica solo las migraciones de FIT Pareja:
 
 ```sh
 supabase login
-supabase link --project-ref TU_PROYECTO_FIT_PAREJA
-supabase db push --remote --dry-run
-supabase db push --remote
+supabase db push --remote=ekwrhzwgeursqizhhsap --dry-run
+supabase db push --remote=ekwrhzwgeursqizhhsap
 ```
 
 1. Copia `.env.example` a `.env.local`. Configura la URL del proyecto en `VITE_SUPABASE_URL` y su clave **publicable** en `VITE_SUPABASE_PUBLISHABLE_KEY`. Nunca uses una clave secreta o service role en Vite.
 2. En Authentication, activa el proveedor de correo y la confirmación de email, conserva los enlaces de acceso en las plantillas y deshabilita el acceso anónimo. Configura SMTP para las dos cuentas reales.
-3. Registra `http://localhost:5173/fit-pareja/` como URL de redirección para desarrollo y `https://alvariascr.github.io/fit-pareja/` para producción. Configura esta última como Site URL en producción. Abre cada enlace en el navegador que lo solicitó para completar el flujo PKCE.
+3. Agrega `https://alvariascr.github.io/fit-pareja/` a las URLs de redirección de producción y conserva la Site URL compartida. Agrega `http://localhost:5173/fit-pareja/` si necesitas usar el proyecto remoto durante desarrollo. Abre cada enlace en el navegador que lo solicitó para completar el flujo PKCE. FIT Pareja usa una clave de sesión del navegador propia.
 4. La primera cuenta selecciona **Crear pareja** y genera el código para el correo confirmado de la segunda. Comparte el código por un canal privado. La segunda entra con ese correo y pega el código en **Aceptar invitación**.
 5. Tras vincularlas, prueba un cambio de compras y una marca de cumplimiento con cuentas distintas. La aplicación consulta cambios cada cinco segundos y al volver a la ventana. Las medidas, cardio, objetivos y restricciones siguen siendo individuales.
 

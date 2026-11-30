@@ -5,7 +5,7 @@ import { sampleRows } from './catalog'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-export const supabase = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null
+export const supabase = url && key ? createClient(url, key, { auth: { flowType: 'pkce', storageKey: 'fit-pareja-auth-v1' } }) : null
 const demoKey = 'fit-pareja-demo-v1'
 function demoState(): Rows {
   try {
