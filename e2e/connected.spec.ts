@@ -121,6 +121,21 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await expect(b.getByLabel('Objetivo personal')).toHaveCount(0)
     await b.getByRole('button',{name:'Volver a mi perfil'}).click()
     await expect(b.getByLabel('Objetivo personal')).toHaveValue('')
+    for (const page of [a, b]) {
+      await page.getByRole('button', { name:'Fuerza', exact:true }).click()
+      await expect(page.getByLabel('Vista de perfil')).toHaveValue('joint')
+      await page.getByRole('button', { name:/^Lunes /i }).click()
+      await expect(page.getByRole('heading', { name:'Fuerza de cuerpo completo' })).toBeVisible()
+      await expect(page.getByRole('heading', { name:'Registros privados' })).toHaveCount(0)
+    }
+    const firstExercise = (page: Page) => page.locator('article.exercise').first().getByRole('checkbox', { name:'Completado' })
+    await firstExercise(a).check()
+    await expect(a.getByRole('status')).toHaveText('Datos actualizados')
+    await a.reload()
+    await a.getByRole('button', { name:'Fuerza', exact:true }).click()
+    await a.getByRole('button', { name:/^Lunes /i }).click()
+    await expect(firstExercise(a)).toBeChecked()
+    await expect(firstExercise(b)).not.toBeChecked()
     const cached = await b.evaluate(async () => {
       await navigator.serviceWorker.ready
       return (await Promise.all((await caches.keys()).map(async name => (await (await caches.open(name)).keys()).map(entry => entry.url)))).flat()

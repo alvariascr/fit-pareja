@@ -57,12 +57,13 @@ export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
   </>
 }
 
-export function Training({ w }: { w: Workspace }) {
+export function Training({ w, joint }: { w: Workspace; joint: boolean }) {
   const workout = w.workout(dayIndex(w.date))
   const exercises = eligible(workout.exercises, w.profile)
   const restricted = Boolean(w.profile.restrictions.trim())
   return <>
     <Panel title={workout.title} description={w.profile.name + ' · ' + (workout.exercises.length ? w.settings.time + ' · 20–30 min · Fuerza' : 'Sábado y domingo son días de descanso.')}>
+      {joint && <p className="muted">Entrenen juntos. Cada persona ve los ejercicios disponibles para su perfil y registra su avance desde su cuenta.</p>}
       {restricted && <p className="notice">Solo se muestran ejercicios de tu lista autorizada. Las variantes también requieren autorización.</p>}
       {workout.exercises.length > 0 && !exercises.length && <p>Agrega en Configuración únicamente los ejercicios autorizados para tu condición.</p>}
       <div className="cards">{exercises.map(exercise => {

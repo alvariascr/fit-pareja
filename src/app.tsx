@@ -107,7 +107,9 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
   const [page, navigate] = useState<Page>(() => couple ? 'home' : 'settings')
   const [date, setDate] = useState(dateKey)
   const [selectedView, setSelectedView] = useState<ProfileView>('own')
-  const view = !demoProfile && seats === 2 ? selectedView : 'own'
+  const [trainingView, setTrainingView] = useState<ProfileView>('joint')
+  const view = !demoProfile && seats === 2 ? (page === 'training' ? trainingView : selectedView) : 'own'
+  const selectView = page === 'training' ? setTrainingView : setSelectedView
   const week = monday(date)
   const store = useStorage(user, couple, week, sessionId)
   const w = workspace(store, user, couple, week, date, seats)
@@ -138,7 +140,7 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
       <div className="page-meta"><div>{active !== 'home' && <h1>{active === 'settings' ? 'Configuración' : tabs.find(tab => tab.id === active)?.title}</h1>}
         {demoProfile ? <p className="muted mode">Datos ficticios · guardado local</p> : <p className="muted mode" role="status">{store.status}</p>}</div>
         {demoProfile ?? (store.ready && seats === 2 && <label className="demo-select"><CircleUserRound size={19}/><span className="sr-only">Vista de perfil</span>
-          <select value={view} onChange={event => setSelectedView(event.target.value as ProfileView)}>
+          <select value={view} onChange={event => selectView(event.target.value as ProfileView)}>
             <option value="own">{w.profile.name}</option><option value="partner">{w.partnerName}</option><option value="joint">En pareja</option>
           </select>
         </label>)}</div>
@@ -166,10 +168,10 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
         <Panel title="Menú compartido" description="Cada persona ve y edita sus porciones desde su propia cuenta.">
           {slots.map((slot,index) => <div className="menu-row" key={slot}><span>{slot}</span><strong>{library.find(recipe => recipe.id === w.meal(dayIndex(date),index))?.name}</strong></div>)}
         </Panel>)}
-      {store.ready && view !== 'own' && ['training','cardio','progress','settings'].includes(active) && <Panel title="Registros privados" description="Cada cuenta tiene su propia rutina, porciones y registros personales.">
-        <button className="button secondary" onClick={() => setSelectedView('own')}>Volver a mi perfil</button>
+      {store.ready && ((active === 'training' && view === 'partner') || (view !== 'own' && ['cardio','progress','settings'].includes(active))) && <Panel title="Registros privados" description="Cada cuenta tiene su propia rutina, porciones y registros personales.">
+        <button className="button secondary" onClick={() => selectView('own')}>Volver a mi perfil</button>
       </Panel>}
-      {store.ready && active === 'training' && view === 'own' && <Training key={date} w={w}/>}
+      {store.ready && active === 'training' && view !== 'partner' && <Training key={date} w={w} joint={view === 'joint'}/>}
       {store.ready && active === 'cardio' && view === 'own' && <CardioScreen key={user} w={w}/>}
       {store.ready && active === 'shopping' && <Shopping key={week} w={w}/>}
       {store.ready && active === 'progress' && view === 'own' && <ProgressScreen key={user} w={w}/>}
