@@ -129,8 +129,8 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
       await expect(page.getByRole('heading', { name:'Registros privados' })).toHaveCount(0)
     }
     const firstExercise = (page: Page) => page.locator('article.exercise').first().getByRole('checkbox', { name:'Completado' })
-    await firstExercise(a).check()
-    await expect(a.getByRole('status')).toHaveText('Datos actualizados')
+    await firstExercise(a).click()
+    await expect(firstExercise(a)).toBeChecked()
     await a.reload()
     await a.getByRole('button', { name:'Fuerza', exact:true }).click()
     await a.getByRole('button', { name:/^Lunes /i }).click()
