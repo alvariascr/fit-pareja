@@ -63,6 +63,7 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
 
     const privateGoal = 'Objetivo individual ficticio ' + suffix
     await a.getByRole('button', { name:'Ajustes', exact:true }).click()
+    await a.getByLabel('Nombre',{exact:true}).fill('Perfil A')
     await a.getByLabel('Objetivo personal').fill(privateGoal)
     await a.getByRole('button', { name:'Guardar perfil' }).click()
     await a.getByRole('button', { name:'Menú', exact:true }).click()
@@ -111,7 +112,14 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
 
     await b.getByRole('button', { name:'Inicio', exact:true }).click()
     await expect(b.getByRole('progressbar', { name:'En pareja' })).toHaveAttribute('value','1', { timeout:15000 })
+    await expect(b.getByRole('progressbar', { name:'Perfil A' })).toHaveAttribute('value','1')
+    await expect(b.getByRole('progressbar', { name:'Mi perfil' })).toHaveAttribute('value','0')
+    await b.getByLabel('Vista de perfil').selectOption('partner')
+    await expect(b.getByRole('heading',{ name:'Resumen de Perfil A' })).toBeVisible()
     await b.getByRole('button', { name:'Ajustes', exact:true }).click()
+    await expect(b.getByRole('heading',{ name:'Registros privados' })).toBeVisible()
+    await expect(b.getByLabel('Objetivo personal')).toHaveCount(0)
+    await b.getByRole('button',{name:'Volver a mi perfil'}).click()
     await expect(b.getByLabel('Objetivo personal')).toHaveValue('')
     const cached = await b.evaluate(async () => {
       await navigator.serviceWorker.ready

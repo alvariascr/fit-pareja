@@ -25,7 +25,7 @@ export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
     if (saved) setMessage(missing.length ? 'Se agregaron los ingredientes que faltaban.' : 'La lista ya contiene estos ingredientes.')
   }
   return <>
-    <Panel title="Menú del día" description={niceDate(w.date)}>
+    <Panel title="Menú del día" description={niceDate(w.date) + ' · Porciones de ' + w.profile.name}>
       <div className="cards">{slots.map((slot, index) => {
         const id = w.date + ':meal:' + index
         const recipe = w.meal(dayIndex(w.date), index)
@@ -62,7 +62,7 @@ export function Training({ w }: { w: Workspace }) {
   const exercises = eligible(workout.exercises, w.profile)
   const restricted = Boolean(w.profile.restrictions.trim())
   return <>
-    <Panel title={workout.title} description={workout.exercises.length ? w.settings.time + ' · 20–30 min · Fuerza' : 'Sábado y domingo son días de descanso.'}>
+    <Panel title={workout.title} description={w.profile.name + ' · ' + (workout.exercises.length ? w.settings.time + ' · 20–30 min · Fuerza' : 'Sábado y domingo son días de descanso.')}>
       {restricted && <p className="notice">Solo se muestran ejercicios de tu lista autorizada. Las variantes también requieren autorización.</p>}
       {workout.exercises.length > 0 && !exercises.length && <p>Agrega en Configuración únicamente los ejercicios autorizados para tu condición.</p>}
       <div className="cards">{exercises.map(exercise => {

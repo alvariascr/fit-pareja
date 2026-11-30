@@ -20,6 +20,7 @@ Abre la dirección de Vite con la ruta `/fit-pareja/`. Sin variables de Supabase
 - En **Compras**, registra el precio total pagado por producto, marca la casilla y pulsa **Guardar**. Solo los productos comprados se suman al gasto real. La despensa se muestra por separado.
 - En **Fuerza**, registra series, repeticiones, cargas y cumplimiento. En **Ajustes**, si registras restricciones, selecciona únicamente los ejercicios autorizados para tu condición.
 - En **Ajustes**, la exportación reúne tus registros y los de tu pareja que son compartidos. El archivo descargado puede contener información personal.
+- Al vincular dos cuentas, el selector permite consultar la vista propia, el resumen de la pareja y la vista conjunta. Se comparten el nombre y el total semanal de actividades registradas. Las porciones, rutinas adaptadas, objetivos y mediciones solo se muestran en la cuenta propietaria. Las barras usan la capacidad del plan semanal como referencia.
 
 ## Escanear facturas e inventario
 

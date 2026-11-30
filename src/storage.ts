@@ -27,7 +27,7 @@ function merge<K extends Table>(rows: Rows, table: K, incoming: Row<K>[]) {
 export function useStorage(user: string | null, couple: string | null, week: string, sessionId?: string) {
   const [rows, setRows] = useState(() => supabase ? emptyRows() : demoState())
   const demoRows = useRef(rows)
-  const [aggregate, setAggregate] = useState<{ couple: string; week: string; count: number } | null>(null)
+  const [aggregate, setAggregate] = useState<{ couple: string; week: string; name: string; count: number } | null>(null)
   const [loadedScope, setLoadedScope] = useState<string | null>(null)
   const scopeKey = JSON.stringify([user, couple, sessionId])
   const ready = !supabase || loadedScope === scopeKey
@@ -50,8 +50,9 @@ export function useStorage(user: string | null, couple: string | null, week: str
     reading.current = id
     const version = revision.current
     const usable = () => alive.current && id === readId.current && version === revision.current && !busy.current
-    const summary = couple ? client.rpc('partner_progress', { activity_week: week }).then(
-      result => result.error ? null : Number(result.data),
+    const summary = couple ? client.rpc('partner_overview', { activity_week: week }).then(
+      ({ data,error }) => !error && data && typeof data.name === 'string' && Number.isInteger(data.count)
+        ? { name:data.name as string, count:data.count as number } : null,
       () => null,
     ) : Promise.resolve(null)
     try {
@@ -83,8 +84,8 @@ export function useStorage(user: string | null, couple: string | null, week: str
       if (usable()) setStatus('Conexión pendiente · vuelve a intentar en unos segundos')
       console.error('Error de carga', cause instanceof Error ? cause.message : String(cause))
     } finally {
-      const count = await summary
-      if (usable() && couple && count !== null) setAggregate({ couple, week, count })
+      const partner = await summary
+      if (usable() && couple && partner) setAggregate({ couple, week, ...partner })
       if (reading.current === id) reading.current = null
     }
   }, [user, couple, week, scopeKey])
@@ -154,8 +155,9 @@ export function useStorage(user: string | null, couple: string | null, week: str
     return operation
   }
 
-  const otherDone = aggregate && aggregate.couple === couple && aggregate.week === week ? aggregate.count : null
-  return { rows: ready ? rows : emptyRows(), ready, write, status, otherDone, error, clearError: () => setError('') }
+  const partner = aggregate?.couple === couple ? aggregate : null
+  const otherDone = partner?.week === week ? partner.count : null
+  return { rows: ready ? rows : emptyRows(), ready, write, status, otherDone, partnerName:partner?.name ?? null, error, clearError: () => setError('') }
 }
 export type Storage = ReturnType<typeof useStorage>
 

@@ -17,6 +17,7 @@ const tabs = [
   { id:'progress', label:'Progreso', title:'Progreso', icon:Activity },
 ] as const
 type Page = typeof tabs[number]['id'] | 'settings'
+type ProfileView = 'own' | 'partner' | 'joint'
 
 function Brand() {
   return <div className="brand"><span><HeartPulse size={23}/></span><div>FIT <b>Pareja</b></div></div>
@@ -68,7 +69,7 @@ function Connected({ user, sessionId }: { user: string; sessionId?: string }) {
   return <Dashboard user={user} couple={membership.couple} seats={membership.seats} sessionId={sessionId} pairing={pairing}/>
 }
 
-function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void }) {
+function Home({ w, navigate, view }: { w: Workspace; navigate: (page: Page) => void; view: ProfileView }) {
   const day = dayIndex(w.date)
   const workout = w.workout(day)
   const pending = slots.filter((_, index) => !w.done(w.date + ':meal:' + index)).length
@@ -76,21 +77,22 @@ function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void })
   return <>
     <div className="hero">
       <div className="hero-inner"><span className="hero-date"><CalendarDays size={16}/>{niceDate(w.date)}</span>
-      <h1>{w.date === dateKey() ? 'Tu día en equilibrio' : 'Tu plan del día'}</h1>
-      <p>{pending ? pending + (pending === 1 ? ' comida pendiente' : ' comidas pendientes') : 'Completaste el menú del día'} · {workout.exercises.length ? 'Fuerza a las ' + w.settings.time : 'Día de descanso'}</p>
+      <h1>{view === 'partner' ? 'Resumen de ' + w.partnerName : view === 'joint' ? 'Resumen en pareja' : w.date === dateKey() ? 'Tu día en equilibrio' : 'Tu plan del día'}</h1>
+      {view === 'own' && <p>{pending ? pending + (pending === 1 ? ' comida pendiente' : ' comidas pendientes') : 'Completaste el menú del día'} · {workout.exercises.length ? 'Fuerza a las ' + w.settings.time : 'Día de descanso'}</p>}
       <button className="button hero-button" onClick={() => navigate('food')}><Utensils size={18}/> Ver menú</button></div>
       <HeartPulse className="hero-mark" size={250} strokeWidth={0.8} aria-hidden="true"/>
     </div>
     <div className="home-grid">
       <Panel title="Progreso semanal">
         <ProgressBar label={w.profile.name} value={w.ownDone} max={w.total}/>
+        {w.seats === 2 && w.partnerDone !== null && <ProgressBar label={w.partnerName} value={w.partnerDone} max={w.partnerTotal}/>}
         {w.seats === 2 && w.partnerDone !== null && <ProgressBar label="En pareja" value={w.ownDone + w.partnerDone} max={w.total + w.partnerTotal}/>}
-        <p className="muted">Comidas y ejercicios registrados</p>
+        <p className="muted">Comidas y ejercicios registrados. Las barras usan la capacidad semanal del plan como referencia.</p>
       </Panel>
-      <Panel title="Entrenamiento" description={workout.exercises.length ? w.settings.time + ' · 20–30 min' : 'Fin de semana'}>
+      {view === 'own' && <Panel title="Entrenamiento" description={workout.exercises.length ? w.settings.time + ' · 20–30 min' : 'Fin de semana'}>
         <div className="feature"><Dumbbell size={21}/><strong>{workout.title}</strong></div>
         <button className="button secondary" onClick={() => navigate('training')}>Ver rutina</button>
-      </Panel>
+      </Panel>}
       <Panel title="Menú del día">
         {slots.map((slot, index) => <div className="menu-row" key={slot}><span>{slot}</span><strong>{library.find(recipe => recipe.id === w.meal(day,index))?.name}</strong></div>)}
       </Panel>
@@ -104,6 +106,8 @@ function Home({ w, navigate }: { w: Workspace; navigate: (page: Page) => void })
 function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { user: string; couple: string | null; seats: number; sessionId?: string; pairing?: ReactNode; demoProfile?: ReactNode }) {
   const [page, navigate] = useState<Page>(() => couple ? 'home' : 'settings')
   const [date, setDate] = useState(dateKey)
+  const [selectedView, setSelectedView] = useState<ProfileView>('own')
+  const view = !demoProfile && seats === 2 ? selectedView : 'own'
   const week = monday(date)
   const store = useStorage(user, couple, week, sessionId)
   const w = workspace(store, user, couple, week, date, seats)
@@ -132,8 +136,13 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
     </aside>
     <main className="content">
       <div className="page-meta"><div>{active !== 'home' && <h1>{active === 'settings' ? 'Configuración' : tabs.find(tab => tab.id === active)?.title}</h1>}
-        {demoProfile ? <p className="muted mode">Datos ficticios · guardado local</p> : <p className="muted mode" role="status">{store.status}</p>}</div>{demoProfile}</div>
-      {active === 'settings' && pairing}
+        {demoProfile ? <p className="muted mode">Datos ficticios · guardado local</p> : <p className="muted mode" role="status">{store.status}</p>}</div>
+        {demoProfile ?? (store.ready && seats === 2 && <label className="demo-select"><CircleUserRound size={19}/><span className="sr-only">Vista de perfil</span>
+          <select value={view} onChange={event => setSelectedView(event.target.value as ProfileView)}>
+            <option value="own">{w.profile.name}</option><option value="partner">{w.partnerName}</option><option value="joint">En pareja</option>
+          </select>
+        </label>)}</div>
+      {active === 'settings' && view === 'own' && pairing}
       {!store.ready && <p className="notice">Las ediciones estarán disponibles cuando se carguen tus registros.</p>}
       {store.ready && active !== 'settings' && active !== 'progress' && <section className="week-picker" aria-label="Selector semanal">
         <div className="week-top">
@@ -152,13 +161,19 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
         })}</div>}
       </section>}
       {store.error && <div className="notice" role="alert">{store.error}</div>}
-      {store.ready && active === 'home' && <Home w={w} navigate={go}/>}
-      {store.ready && active === 'food' && <Food key={week} w={w} openShop={() => go('shopping')}/>}
-      {store.ready && active === 'training' && <Training key={date} w={w}/>}
-      {store.ready && active === 'cardio' && <CardioScreen key={user} w={w}/>}
+      {store.ready && active === 'home' && <Home w={w} navigate={go} view={view}/>}
+      {store.ready && active === 'food' && (view === 'own' ? <Food key={week} w={w} openShop={() => go('shopping')}/> :
+        <Panel title="Menú compartido" description="Cada persona ve y edita sus porciones desde su propia cuenta.">
+          {slots.map((slot,index) => <div className="menu-row" key={slot}><span>{slot}</span><strong>{library.find(recipe => recipe.id === w.meal(dayIndex(date),index))?.name}</strong></div>)}
+        </Panel>)}
+      {store.ready && view !== 'own' && ['training','cardio','progress','settings'].includes(active) && <Panel title="Registros privados" description="Cada cuenta tiene su propia rutina, porciones y registros personales.">
+        <button className="button secondary" onClick={() => setSelectedView('own')}>Volver a mi perfil</button>
+      </Panel>}
+      {store.ready && active === 'training' && view === 'own' && <Training key={date} w={w}/>}
+      {store.ready && active === 'cardio' && view === 'own' && <CardioScreen key={user} w={w}/>}
       {store.ready && active === 'shopping' && <Shopping key={week} w={w}/>}
-      {store.ready && active === 'progress' && <ProgressScreen key={user} w={w}/>}
-      {store.ready && active === 'settings' && <SettingsScreen w={w} exerciseNames={exerciseNames}/>}
+      {store.ready && active === 'progress' && view === 'own' && <ProgressScreen key={user} w={w}/>}
+      {store.ready && active === 'settings' && view === 'own' && <SettingsScreen w={w} exerciseNames={exerciseNames}/>}
     </main>
   </div>
 }
