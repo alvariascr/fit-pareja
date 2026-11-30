@@ -3,6 +3,17 @@ import { receiptPhoto, reviewPhoto } from './receipt-fixture'
 
 const mailpit = 'http://127.0.0.1:54324/api/v1'
 
+test('explica el enlace vencido y el límite de envío', async ({ page }) => {
+  await page.route('**/auth/v1/otp*', route => route.fulfill({
+    status:429, json:{ code:429,error_code:'over_email_send_rate_limit',msg:'Email rate limit exceeded' },
+  }))
+  await page.goto('./?error=access_denied&error_code=otp_expired')
+  await expect(page.getByRole('status')).toContainText('venció o ya fue usado')
+  await page.getByLabel('Correo electrónico').fill('cuenta-ficticia@example.com')
+  await page.getByRole('button',{name:'Enviar enlace'}).click()
+  await expect(page.getByRole('status')).toContainText('límite de solicitudes')
+})
+
 async function login(page: Page, request: APIRequestContext, email: string) {
   await page.goto('./')
   await page.getByLabel('Correo electrónico').fill(email)

@@ -19,7 +19,13 @@ export function useAuth() {
 }
 
 export function Login() {
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(() => {
+    const current = new URL(window.location.href)
+    const errorCode = current.searchParams.get('error_code') ?? new URLSearchParams(current.hash.slice(1)).get('error_code')
+    if (errorCode === 'otp_expired') return 'Este enlace venció o ya fue usado. Solicita uno nuevo y usa el correo más reciente.'
+    if (errorCode) return 'No se pudo iniciar sesión con este enlace. Solicita uno nuevo desde el navegador que usarás para entrar.'
+    return ''
+  })
   const [busy, setBusy] = useState(false)
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -27,7 +33,16 @@ export function Login() {
     setBusy(true)
     try {
       const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL } })
-      setMessage(error ? 'No se pudo enviar el enlace. Verifica el correo e inténtalo otra vez.' : 'Revisa el correo y abre el enlace en este mismo navegador.')
+      if (!error) setMessage('Revisa el correo y abre el enlace en este mismo navegador.')
+      else if (error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit' || error.status === 429) {
+        setMessage('Se alcanzó el límite de solicitudes de acceso. Espera antes de solicitar otro enlace.')
+      } else if (error.code === 'email_address_not_authorized') {
+        setMessage('El servicio de correo actual no puede enviar enlaces a este destinatario. Contacta a la persona que administra FIT Pareja.')
+      } else if (error.code === 'signup_disabled') {
+        setMessage('El registro de cuentas nuevas está deshabilitado. Contacta a la persona que administra FIT Pareja.')
+      } else {
+        setMessage('No se pudo enviar el enlace de acceso. Inténtalo más tarde. Si persiste, contacta a la persona que administra FIT Pareja.')
+      }
     } catch { setMessage('No se pudo conectar. Vuelve a intentarlo.') }
     finally { setBusy(false) }
   }
