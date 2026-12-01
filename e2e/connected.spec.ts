@@ -136,6 +136,8 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await a.getByRole('button', { name:/^Lunes /i }).click()
     await expect(firstExercise(a)).toBeChecked()
     await expect(firstExercise(b)).not.toBeChecked()
+    await firstExercise(a).click()
+    await expect(firstExercise(a)).not.toBeChecked()
     await a.getByRole('button', { name:'Menú', exact:true }).click()
     await b.getByRole('button', { name:'Menú', exact:true }).click()
     await b.getByLabel('Vista de perfil').selectOption('own')
@@ -181,11 +183,15 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await expect(meal(b).getByText('Tilapia · 150 g')).toBeVisible()
     const planDate = await b.getByRole('button', { name:/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) /, pressed:true }).getAttribute('aria-label')
     const planMonday = await b.getByRole('button', { name:/^Lunes / }).getAttribute('aria-label')
+    const workout = {
+      date:planDate?.slice(-10), title:'Rutina de hoy importada',
+      exercises:[{ name:'Sentadilla a silla', sets:2, reps:'8', load:'Peso corporal', alternative:'', illustration:'squat' }],
+    }
     await b.getByRole('button', { name:'Ajustes', exact:true }).click()
     await b.getByText('Importar plan semanal', { exact:true }).click()
     await b.getByLabel('JSON del plan').fill(JSON.stringify({
       version:1, week:planMonday?.slice(-10),
-      shared:{ meals:[{ date:planDate?.slice(-10), slot:0, name:'Plan importado', ingredients:['Avena','Fruta'] }] },
+      shared:{ meals:[{ date:planDate?.slice(-10), slot:0, name:'Plan importado', ingredients:['Avena','Fruta'] }], workouts:[workout] },
       personal:{ recipient:'Mi perfil', portions:[{ date:planDate?.slice(-10), slot:0, ingredients:[{ name:'Avena', amount:'1/3', unit:'CUP' }] }] },
     }))
     await b.getByRole('button', { name:'Revisar plan' }).click()
@@ -197,6 +203,24 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await meal(b).getByText('Mi porción planificada', { exact:true }).click()
     await expect(meal(b).getByText('Avena · 1/3 CUP')).toBeVisible()
     await expect(meal(b).getByText('Consumo real · Consumida')).toBeVisible()
+    await a.getByRole('button', { name:'Fuerza', exact:true }).click()
+    await expect(a.getByRole('heading', { name:workout.title })).toBeVisible({ timeout:15000 })
+    await firstExercise(a).click()
+    await expect(firstExercise(a)).toBeChecked()
+    await b.getByRole('button', { name:'Ajustes', exact:true }).click()
+    await b.getByText('Importar plan semanal', { exact:true }).click()
+    await b.getByLabel('JSON del plan').fill(JSON.stringify({
+      version:1, week:planMonday?.slice(-10),
+      shared:{
+        workouts:[{ ...workout, title:'Sustitución bloqueada' }],
+        meals:[{ date:workout.date, slot:0, name:'Comida que no se cambia', ingredients:['Avena'] }],
+      },
+    }))
+    await b.getByRole('button', { name:'Revisar plan' }).click()
+    await b.getByRole('button', { name:'Confirmar importación' }).click()
+    await expect(b.getByRole('alert').filter({ hasText:'ya tiene registros de ejecución' })).toBeVisible()
+    await b.getByRole('button', { name:'Menú', exact:true }).click()
+    await expect(meal(b).getByText('Avena, Fruta', { exact:true })).toBeVisible()
     const cached = await b.evaluate(async () => {
       await navigator.serviceWorker.ready
       return (await Promise.all((await caches.keys()).map(async name => (await (await caches.open(name)).keys()).map(entry => entry.url)))).flat()

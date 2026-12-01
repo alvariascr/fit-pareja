@@ -79,7 +79,7 @@ export function parsePlannerPlan(json: string, recipient: string, today = dateKe
     const workouts = unique(list(shared.workouts ?? [], 7, value => {
       const item = object(value, ['date','title','exercises'])
       const workoutDate = inWeek(item.date)
-      if (workoutDate <= today) fail('Programa los entrenamientos a partir de mañana para proteger el historial.')
+      if (workoutDate < today) fail('No se pueden cambiar entrenamientos de fechas anteriores.')
       const exercises = list(item.exercises, 12, (value): Exercise => {
         const exercise = object(value, ['name','sets','reps','load','alternative','illustration'])
         return { name:string(exercise.name,100), sets:number(exercise.sets,1,100,true),

@@ -21,6 +21,8 @@ test('rechaza campos ajenos al plan, otro titular, importes, duplicados y rutina
   expect(() => parse({ personal:{ recipient:'Perfil B', portions:[portion] } })).toThrow(/otro perfil/)
   expect(() => parse({ personal:{ recipient:'Perfil A', portions:[{ ...portion, ingredients:[{ ...portion.ingredients[0], amount:'1/0' }] }] } })).toThrow(/cantidad/)
   expect(() => parse({ shared:{ meals:[{ ...breakfast, recipe:'pinto' }, { ...breakfast, recipe:'avena' }] } })).toThrow(/duplicados/)
-  expect(() => parse({ shared:{ workouts:[{ date:breakfast.date, title:'Descanso', exercises:[] }] } })).toThrow(/mañana/)
+  const today = { shared:{ workouts:[{ date:breakfast.date, title:'Descanso', exercises:[] }] } }
+  expect(parse(today).shared?.workouts).toHaveLength(1)
+  expect(() => parsePlannerPlan(JSON.stringify({ ...base, ...today }), 'Perfil A', '2027-01-05')).toThrow(/fechas anteriores/)
   expect(() => parse({ week:'2027-01-05', shared:{} })).toThrow(/lunes/)
 })

@@ -74,7 +74,7 @@ Cada objeto trae `version: 1`, `week` y al menos un bloque con datos. La app val
 }
 ```
 
-- Las fechas pertenecen a la semana indicada. Para rutinas, usa fechas a partir de mañana en Costa Rica. Una rutina con `exercises: []` indica descanso.
+- Las fechas pertenecen a la semana indicada. Para rutinas, usa la fecha de hoy o una fecha futura en Costa Rica. La importación rechaza las rutinas que tengan ejercicios completados o registros de series y carga de cualquiera de los integrantes. Una rutina con `exercises: []` indica descanso.
 - `slot` va de 0 a 4 en este orden: desayuno, merienda AM, almuerzo, merienda PM y cena. Usa `recipe` con un ID de biblioteca o `name` e `ingredients` con los nombres del plato personalizado.
 - Cada ingrediente personal tiene nombre, cantidad positiva en texto y unidad `CUP`, `unidad(es)` o `g`. Se admiten decimales, fracciones y fracciones mixtas como `1 1/2`. `recipient` debe coincidir con el nombre mostrado en la sesión que importa sus porciones.
 - Cada ejercicio requiere nombre, series enteras de 1 a 100, repeticiones en texto, carga, alternativa e ilustración `squat`, `hinge`, `push` o `core`. Carga y alternativa pueden ser cadenas vacías. El filtro de ejercicios autorizados de FIT Pareja sigue activo.

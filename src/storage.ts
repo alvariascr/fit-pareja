@@ -108,6 +108,17 @@ export function useStorage(user: string | null, couple: string | null, week: str
     if (!client) {
       try {
         const previous = demoRows.current
+        if (table === 'workouts' && mode !== 'remove') {
+          const locked = items.find(({ id }) => {
+            const prefix = id + ':workout:'
+            return previous.activity_checks.some(row => row.id.startsWith(prefix) && row.data.done)
+              || previous.exercise_logs.some(row => row.id.startsWith(prefix))
+          })
+          if (locked) {
+            setError('El entrenamiento del ' + locked.id + ' ya tiene registros de ejecución.')
+            return Promise.resolve(false)
+          }
+        }
         if (mode === 'update' && !previous[table].some(row => row.id === items[0].id && row.scope === items[0].scope)) return Promise.resolve(false)
         if (mode === 'insert' && items.some(item => previous[table].some(row => row.id === item.id && row.scope === item.scope))) return Promise.resolve(false)
         const saved = mode === 'insert-only'
@@ -138,6 +149,10 @@ export function useStorage(user: string | null, couple: string | null, week: str
         const result = await request.setHeader('Authorization', 'Bearer ' + session.access_token)
         if (mode === 'insert' && result.error?.code === '23505') {
           if (alive.current) setError('Ya se registró esta factura.')
+          return false
+        }
+        if (table === 'workouts' && result.error?.code === 'FP001') {
+          if (alive.current) setError(result.error.message)
           return false
         }
         if (result.error || (mode !== 'insert-only' && result.data.length !== items.length)) throw result.error ?? new Error('Permiso insuficiente')

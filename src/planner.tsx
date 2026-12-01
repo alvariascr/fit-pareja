@@ -67,10 +67,11 @@ export function Planner({ w }: { w: Workspace }) {
       // Revalidate the date and recipient at the time of confirmation.
       const { shared, personal, week } = parsePlannerPlan(json,w.profile.name)
       const shoppingNames = new Set(w.rows.shopping.filter(row => row.scope === w.couple && row.id.startsWith(week + ':')).map(row => productKey(row.data.name)))
+      if (shared && !await w.saveMany('workouts', [...shared.workouts].sort((a,b) => a.date.localeCompare(b.date))
+        .map(item => ({ id:item.date, data:item.data })))) return
       const saved = await w.saveMany('plans', [{ id:week, data:{ start:week, template:templateForWeek(week) } }], 'insert-only')
         && (!shared || (
           await w.saveMany('meals', shared.meals.map(item => ({ id:mealKey(item), data:item.data })))
-          && await w.saveMany('workouts',shared.workouts.map(item => ({ id:item.date, data:item.data })))
           && await w.saveMany('shopping',shared.shopping.filter(item => !shoppingNames.has(productKey(item.name)))
             .map(data => ({ id:week + ':planner:' + productKey(data.name), data })), 'insert-only')
         ))
