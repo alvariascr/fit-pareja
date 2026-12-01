@@ -179,14 +179,14 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await expect(meal(b).getByText('Pinto · 3/4 CUP')).toHaveCount(0)
     await meal(b).getByText('Consumo real · Consumida', { exact:true }).click()
     await expect(meal(b).getByText('Tilapia · 150 g')).toBeVisible()
-    const date = await b.getByRole('button', { name:/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) /, pressed:true }).getAttribute('aria-label')
-    const monday = await b.getByRole('button', { name:/^Lunes / }).getAttribute('aria-label')
+    const planDate = await b.getByRole('button', { name:/^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) /, pressed:true }).getAttribute('aria-label')
+    const planMonday = await b.getByRole('button', { name:/^Lunes / }).getAttribute('aria-label')
     await b.getByRole('button', { name:'Ajustes', exact:true }).click()
     await b.getByText('Importar plan semanal', { exact:true }).click()
     await b.getByLabel('JSON del plan').fill(JSON.stringify({
-      version:1, week:monday?.slice(-10),
-      shared:{ meals:[{ date:date?.slice(-10), slot:0, name:'Plan importado', ingredients:['Avena','Fruta'] }] },
-      personal:{ recipient:'Mi perfil', portions:[{ date:date?.slice(-10), slot:0, ingredients:[{ name:'Avena', amount:'1/3', unit:'CUP' }] }] },
+      version:1, week:planMonday?.slice(-10),
+      shared:{ meals:[{ date:planDate?.slice(-10), slot:0, name:'Plan importado', ingredients:['Avena','Fruta'] }] },
+      personal:{ recipient:'Mi perfil', portions:[{ date:planDate?.slice(-10), slot:0, ingredients:[{ name:'Avena', amount:'1/3', unit:'CUP' }] }] },
     }))
     await b.getByRole('button', { name:'Revisar plan' }).click()
     await expect(b.getByRole('button', { name:'Confirmar importación' })).toBeVisible()
