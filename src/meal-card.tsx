@@ -2,23 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import { defaultPortion, library } from './catalog'
 import { dayIndex, ingredientUnits, slots, type Data, type MealIngredient } from './domain'
+import { validAmount } from './meal-amount'
 import { Field } from './ui'
 import type { Workspace } from './workspace'
 
 const cupMeasures = ['1', '3/4', '1/2', '1/3', '1/4', '1/8', '1 1/2']
 const maxIngredients = 30
 const emptyIngredient = (): MealIngredient => ({ name: '', amount: '', unit: 'unidad(es)' })
-
-function validAmount(value: string) {
-  if (/^\d+(?:[.,]\d+)?$/.test(value)) {
-    const amount = Number(value.replace(',', '.'))
-    return amount > 0 && amount <= 100000
-  }
-  const fraction = value.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/)
-  if (!fraction || Number(fraction[3]) === 0) return false
-  const amount = Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3])
-  return amount > 0 && amount <= 100000
-}
 
 function IngredientForm({ initial, title, action, busy, save, cancel }: {
   initial: MealIngredient[]

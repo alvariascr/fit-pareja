@@ -83,3 +83,7 @@ npm run test:e2e
 Las pruebas SQL ejecutan la migración sobre un PostgreSQL efímero mediante PGlite y verifican la separación de cuentas, parejas, invitaciones y acceso anónimo. Por defecto, Playwright compila una demo incluso si existe `.env.local`, y verifica la experiencia móvil y la recarga sin conexión. Consulta [REQUIREMENTS.md](REQUIREMENTS.md) para el alcance y las decisiones de arquitectura.
 
 La integración usa una instancia local de Supabase y Mailpit. El trabajo `connected` del workflow inicia esa instancia, compila con la URL de loopback y una clave publicable local, y prueba invitación, compras y avance desde dos sesiones. Para reproducirlo, inicia la instancia con `supabase start`, toma la clave publicable desde `supabase status` y exporta las dos variables de Supabase y `FIT_TEST_CONNECTED=1` antes de ejecutar `npm run test:e2e`. La prueba conectada solo admite `http://127.0.0.1:54321`.
+
+## Planificador con ChatGPT
+
+Consulta [Planificación con ChatGPT](PLANNER.md) para preparar un contexto mínimo, importar un plan semanal y revisar el diseño de conexión directa.

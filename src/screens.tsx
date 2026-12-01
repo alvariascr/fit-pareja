@@ -4,6 +4,7 @@ import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pac
 import { groceries, library } from './catalog'
 import { Field, LineChart, Panel, Pose, Timer } from './ui'
 import type { Workspace } from './workspace'
+import { Planner } from './planner'
 import { MealCard } from './meal-card'
 import { Receipts } from './receipts'
 import { Pantry, Prices } from './pantry'
@@ -43,7 +44,7 @@ export function Training({ w, joint }: { w: Workspace; joint: boolean }) {
   const exercises = eligible(workout.exercises, w.profile)
   const restricted = Boolean(w.profile.restrictions.trim())
   return <>
-    <Panel title={workout.title} description={w.profile.name + ' · ' + (workout.exercises.length ? w.settings.time + ' · 20–30 min · Fuerza' : 'Sábado y domingo son días de descanso.')}>
+    <Panel title={workout.title} description={w.profile.name + ' · ' + (workout.exercises.length ? w.settings.time + ' · 20–30 min · Fuerza' : 'Día de descanso.')}>
       {joint && <p className="muted">Entrenen juntos. Cada persona ve los ejercicios disponibles para su perfil y registra su avance desde su cuenta.</p>}
       {restricted && <p className="notice">Solo se muestran ejercicios de tu lista autorizada. Las variantes también requieren autorización.</p>}
       {workout.exercises.length > 0 && !exercises.length && <p>Agrega en Configuración únicamente los ejercicios autorizados para tu condición.</p>}
@@ -253,6 +254,7 @@ export function SettingsScreen({ w, exerciseNames }: { w: Workspace; exerciseNam
         <button className="button">Guardar preferencias</button>
       </form>
     </Panel>}
+    {w.couple && <Planner key={w.user} w={w}/>}
     <Panel title="Exportar datos" description="Descarga tus registros y los datos compartidos a los que tienes acceso."><button className="button secondary" onClick={download}>Descargar JSON</button></Panel>
   </>
 }
