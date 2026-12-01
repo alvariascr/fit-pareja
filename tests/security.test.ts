@@ -42,11 +42,13 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
     const token = await call<string>('select public.invite($1) as value', ['partner@example.test'])
     const fixture = { identity:'ficticia|2026-11-23|1', fileHash:'a'.repeat(64), lines:[{ id:'pollo', name:'Pollo', category:'Carnes y pescado', weight:0.5 }] }
     const receipt = JSON.stringify(fixture)
-    for (const table of shared) await db.query(`insert into public.${table} values ($1, 'record', $2)`, [couple, table === 'receipts' ? receipt : '{}'])
+    const meal = { recipe:'', custom:{ name:'Desayuno ficticio', ingredients:['Pinto'] } }
+    const portion = { amount:1, unit:'taza(s)', planned:[{ name:'Pinto', amount:'1/2', unit:'CUP' }], intake:{ status:'skipped' } }
+    for (const table of shared) await db.query(`insert into public.${table} values ($1, 'record', $2)`, [couple, table === 'receipts' ? receipt : table === 'meals' ? JSON.stringify(meal) : '{}'])
     await expect(db.query("insert into public.receipts values ($1,'duplicate',$2)", [couple,receipt])).rejects.toThrow(/duplicate key/)
     await expect(db.query("insert into public.receipts values ($1,'duplicate',$2)", [couple,JSON.stringify({ ...fixture, identity:'other' })])).rejects.toThrow(/duplicate key/)
     await db.query("insert into storage.objects values ('private-receipts',$1)", [couple + '/record'])
-    for (const table of personal) await db.query(`insert into public.${table} values ($1, 'record', '{}')`, [owner])
+    for (const table of personal) await db.query(`insert into public.${table} values ($1, 'record', $2)`, [owner, table === 'portions' ? JSON.stringify(portion) : '{}'])
     await db.query("insert into public.profiles values ($1, 'profile', '{\"name\":\"Perfil de prueba\",\"restrictions\":\"privado\"}')", [owner])
     await db.query("insert into public.activity_checks values ($1, '2026-11-23:meal:0', '{\"done\":true,\"week\":\"2026-11-23\"}')", [owner])
     await identity(stranger)
@@ -77,9 +79,12 @@ test('el esquema aísla usuarios y parejas y limita las invitaciones a su destin
     expect(await call<number>("select public.partner_progress('2026-11-30') as value")).toBe(0)
     await db.query("update public.shopping set data = '{\"bought\":true}' where id = 'record'")
     await expect(db.query("update public.shopping set scope = $1 where id = 'record'", [unrelated])).rejects.toThrow(/row-level security/)
+    expect(await call('select data as value from public.meals')).toEqual(meal)
+    await expect(db.query("insert into public.portions values ($1, 'private', $2)", [owner,JSON.stringify(portion)])).rejects.toThrow(/row-level security/)
     await expect(db.query("insert into public.measurements values ($1, 'other', '{}')", [owner])).rejects.toThrow(/row-level security/)
     await expect(db.query("select public.invite('another@example.test')")).rejects.toThrow(/completa/)
     await identity(owner)
+    expect(await call('select data as value from public.portions')).toEqual(portion)
     for (let left = 10; left >= -1; left--) expect(await call('select public.reserve_receipt_vision($1) as value', [couple])).toBe(left)
     expect(await call<boolean>("select (data->>'bought')::boolean as value from public.shopping")).toBe(true)
     expect(await call("select public.consume_pantry('record:pollo', .1, false, '2026-12-01') as value")).toEqual({ amount:0.3, empty:false, expiry:'2026-12-01' })

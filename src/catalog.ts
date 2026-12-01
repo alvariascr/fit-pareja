@@ -32,7 +32,7 @@ const recipes: [string, string, Ingredient[], string][] = [
   ['maduro','Plátano maduro asado',[veg('Plátano maduro',2)],'Asa el plátano en rodajas hasta que esté tierno.'],
 ]
 export const library = recipes.map(([id,name,ingredients,steps]) => ({
-  id, name, steps, ingredients: ingredients.map(([n,q,u]) => q + ' ' + u + ' de ' + n).join(', '),
+  id, name, steps, ingredientNames: ingredients.map(([name]) => name), ingredients: ingredients.map(([n,q,u]) => q + ' ' + u + ' de ' + n).join(', '),
 }))
 export function groceries(ids: string[]) {
   const totals = new Map<string, Product>()

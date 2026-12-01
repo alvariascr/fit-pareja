@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Check, ClipboardList, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
+import { ClipboardList, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
 import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, slots, eligible, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
-import { defaultPortion, groceries, library } from './catalog'
+import { groceries, library } from './catalog'
 import { Field, LineChart, Panel, Pose, Timer } from './ui'
 import type { Workspace } from './workspace'
+import { MealCard } from './meal-card'
 import { Receipts } from './receipts'
 import { Pantry, Prices } from './pantry'
 import { MenuSuggestions } from './menu-suggestions'
@@ -26,30 +27,10 @@ export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
   }
   return <>
     <Panel title="Menú del día" description={niceDate(w.date) + ' · Porciones de ' + w.profile.name}>
-      <div className="cards">{slots.map((slot, index) => {
-        const id = w.date + ':meal:' + index
-        const recipe = w.meal(dayIndex(w.date), index)
-        const portion = w.own('portions', id) ?? defaultPortion(index)
-        return <article key={id} className="item meal">
-          <h3>{slot}</h3>
-          <Field label="Comida"><select value={recipe} onChange={event => void w.save('meals', id, { recipe: event.target.value })}>
-            {library.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select></Field>
-          <form className="portion" key={w.user + ':' + portion.amount + ':' + portion.unit} onSubmit={event => {
-            const form = values(event)
-            void w.save('portions', id, { amount: Number(form.get('amount')), unit: string(form, 'unit') })
-          }}>
-            <Field label="Mi porción"><input name="amount" type="number" required min="0.1" max="100" step="0.1" defaultValue={portion.amount}/></Field>
-            <Field label="Unidad"><select name="unit" defaultValue={portion.unit}><option>taza(s)</option><option>unidad(es)</option><option>palma(s)</option></select></Field>
-            <button className="icon" aria-label={'Guardar porción de ' + slot}><Check size={20}/></button>
-          </form>
-          <label className="check"><input type="checkbox" checked={w.done(id)} onChange={event => void w.mark(id, event.target.checked)}/> Cumplida</label>
-          <details><summary>Ver receta</summary><p>{library.find(item => item.id === recipe)?.ingredients}</p><p>{library.find(item => item.id === recipe)?.steps}</p></details>
-        </article>
-      })}</div>
+      <div className="cards">{slots.map((slot, index) => <MealCard key={w.user + ':' + w.date + ':' + slot} w={w} index={index}/>)}</div>
     </Panel>
     <MenuSuggestions w={w}/>
-    <Panel title="Compras del menú" description="Descuenta el inventario compatible y conserva los productos que ya editaste.">
+    <Panel title="Compras del menú" description="Genera la lista con las recetas de la biblioteca, descuenta el inventario compatible y conserva tus ediciones. Agrega manualmente los ingredientes de comidas personalizadas que necesites comprar.">
       <div className="actions"><button className="button" onClick={() => void generate()}><ClipboardList size={18}/> Generar lista semanal</button><button className="button secondary" onClick={openShop}>Ver compras</button></div>
       {message && <p role="status">{message}</p>}
     </Panel>

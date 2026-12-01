@@ -21,9 +21,12 @@ export type Profile = { name: string; goals: string; restrictions: string; appro
 export type Settings = { time: string; meat: number; produce: number; preferences: string; equipment: string }
 export type Cardio = { date: string; km: number; minutes: number; mode: 'Caminata' | 'Trote' | 'Combinado'; weight?: number }
 export type Measurement = Partial<Record<Metric, number>> & { date: string; note: string; performance: string; discomfort: string }
+export const ingredientUnits = ['CUP', 'unidad(es)', 'g'] as const
+export type MealIngredient = { name: string; amount: string; unit: typeof ingredientUnits[number] }
+export type MealIntake = { status: 'skipped' } | { status: 'consumed'; name: string; ingredients: MealIngredient[] }
 export type Data = {
   plans: { start: string; template: number }
-  meals: { recipe: string }
+  meals: { recipe: string; custom?: { name: string; ingredients: string[] } }
   recipes: { name: string; ingredients: string; steps: string }
   shopping: Product
   receipts: Receipt
@@ -32,7 +35,7 @@ export type Data = {
   workouts: { title: string; exercises: Exercise[] }
   settings: Settings
   profiles: Profile
-  portions: { amount: number; unit: string }
+  portions: { amount: number; unit: string; planned?: MealIngredient[]; intake?: MealIntake }
   activity_checks: { done: boolean; week: string }
   exercise_logs: { sets: number; reps: string; load: string }
   cardio: Cardio

@@ -68,6 +68,7 @@ export function MenuSuggestions({ w }: { w: Workspace }) {
       <small>{option.deficit.length ? 'Completar: ' + option.deficit.map(product => product.name).join(', ') : 'Ingredientes disponibles'}{option.cost !== null && option.deficit.length ? ' · Estimación ' + receiptMoney(option.cost) : ''}</small>
     </label>)}
     {choice && <button className="button" onClick={async () => {
+      if (w.mealPlan(dayIndex(w.date), slot).custom && !window.confirm('¿Sustituir la comida personalizada del menú compartido?')) return
       if (await w.save('meals',key,{ recipe:choice.id })) { setSelected(''); setNotice('Menú actualizado.') }
     }}>Aplicar al menú de {slots[slot]}</button>}
     {notice && <p role="status">{notice}</p>}

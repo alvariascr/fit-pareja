@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Activity, CalendarDays, ChevronLeft, ChevronRight, CircleUserRound, Dumbbell, Footprints, HeartPulse, House, LogOut, Moon, Plus, Settings, ShoppingBasket, Sun, Utensils } from 'lucide-react'
 import { dateKey, addDays, dayIndex, days, demoUsers, monday, niceDate, slots, templateForWeek } from './domain'
-import { exerciseNames, library } from './catalog'
+import { exerciseNames } from './catalog'
 import { getSessionId, supabase, useStorage } from './storage'
 import { workspace, type Workspace } from './workspace'
 import { Login, Pairing, useAuth, useMembership } from './auth'
@@ -94,7 +94,7 @@ function Home({ w, navigate, view }: { w: Workspace; navigate: (page: Page) => v
         <button className="button secondary" onClick={() => navigate('training')}>Ver rutina</button>
       </Panel>}
       <Panel title="Menú del día">
-        {slots.map((slot, index) => <div className="menu-row" key={slot}><span>{slot}</span><strong>{library.find(recipe => recipe.id === w.meal(day,index))?.name}</strong></div>)}
+        {slots.map((slot, index) => <div className="menu-row" key={slot}><span>{slot}</span><strong>{w.mealName(day,index)}</strong></div>)}
       </Panel>
       <Panel title="Compras de la semana" description={groceryCount ? groceryCount + ' por comprar' : 'Sin productos pendientes'}>
         <button className="button" onClick={() => navigate('shopping')}><ShoppingBasket size={18}/> Abrir lista</button>
@@ -166,7 +166,13 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
       {store.ready && active === 'home' && <Home w={w} navigate={go} view={view}/>}
       {store.ready && active === 'food' && (view === 'own' ? <Food key={week} w={w} openShop={() => go('shopping')}/> :
         <Panel title="Menú compartido" description="Cada persona ve y edita sus porciones desde su propia cuenta.">
-          {slots.map((slot,index) => <div className="menu-row" key={slot}><span>{slot}</span><strong>{library.find(recipe => recipe.id === w.meal(dayIndex(date),index))?.name}</strong></div>)}
+          {slots.map((slot,index) => {
+            const day = dayIndex(date)
+            const custom = w.mealPlan(day,index).custom
+            return <div className="menu-row" key={slot}><span>{slot}</span><div><strong>{w.mealName(day,index)}</strong>
+              {custom && <p className="muted">{custom.ingredients.join(', ')}</p>}
+            </div></div>
+          })}
         </Panel>)}
       {store.ready && ((active === 'training' && view === 'partner') || (view !== 'own' && ['cardio','progress','settings'].includes(active))) && <Panel title="Registros privados" description="Cada cuenta tiene su propia rutina, porciones y registros personales.">
         <button className="button secondary" onClick={() => selectView('own')}>Volver a mi perfil</button>

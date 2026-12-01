@@ -7,6 +7,7 @@ test('la demo móvil guarda el menú personal, las compras y el historial', asyn
   await page.getByRole('button', { name: 'Ver menú' }).click()
   const breakfast = page.locator('article.meal').filter({ has: page.getByRole('heading', { name:'Desayuno' }) })
   await breakfast.getByLabel('Comida').selectOption('ligera')
+  await breakfast.getByText('Porción general', { exact:true }).click()
   await breakfast.getByLabel('Mi porción').fill('2')
   await breakfast.getByRole('button', { name: 'Guardar porción de Desayuno' }).click()
   const snack = page.locator('article.meal').filter({ has: page.getByRole('heading', { name:'Merienda AM' }) })

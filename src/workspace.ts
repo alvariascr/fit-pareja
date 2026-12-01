@@ -1,5 +1,5 @@
 import { addDays, defaultProfile, defaultSettings, demoUsers, personal, shared, templateForWeek, type Data, type Table } from './domain'
-import { checklist, templateMeal, templateWorkout } from './catalog'
+import { checklist, library, templateMeal, templateWorkout } from './catalog'
 import type { Storage } from './storage'
 import { getLots } from './receipt-domain'
 import { coveredShoppingRows } from './pantry-domain'
@@ -28,6 +28,11 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   }
   const template = own('plans', week)?.template ?? templateForWeek(week)
   const weekEnd = addDays(week, 6)
+  const mealPlan = (day: number, slot: number) => own('meals', addDays(week, day) + ':meal:' + slot) ?? { recipe: templateMeal(template, day, slot) }
+  const mealName = (day: number, slot: number) => {
+    const plan = mealPlan(day, slot)
+    return plan.custom?.name ?? library.find(recipe => recipe.id === plan.recipe)?.name ?? 'Comida sin nombre'
+  }
   const workout = (day: number) => own('workouts', addDays(week, day)) ?? templateWorkout(template, day)
   const profile = own('profiles', 'profile') ?? defaultProfile('Mi perfil')
   const ids = checklist(template, week, profile, workout)
@@ -44,7 +49,8 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   return {
     rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, update, remove, done, receipts, stock, lots,
     mark: (id: string, value: boolean) => save('activity_checks', id, { done: value, week }),
-    meal: (day: number, slot: number) => own('meals', addDays(week, day) + ':meal:' + slot)?.recipe ?? templateMeal(template, day, slot),
+    meal: (day: number, slot: number) => mealPlan(day, slot).recipe,
+    mealPlan, mealName,
     workout,
     products,
     covered,

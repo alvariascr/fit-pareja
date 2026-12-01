@@ -167,3 +167,10 @@ details p { margin-top: 7px; }
 .suggestion span { display: flex; gap: 8px; align-items: center; }
 .suggestion input { width: 18px; height: 18px; flex: 0 0 18px; accent-color: var(--accent); }
 .actions button[aria-pressed='true'] { background: var(--button); color: var(--on-button); }
+.meal-section { border-top: 1px solid var(--line); padding-top: 8px; }
+.meal-editor, .meal-editor fieldset { display: grid; gap: 10px; min-width: 0; }
+.meal-editor fieldset { border: 0; padding: 0; margin: 0; }
+.meal-ingredient { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 6px; align-items: end; }
+.meal-ingredient > .icon { justify-self: end; }
+.meal-amounts { list-style: disc; margin-block: 8px; padding-inline-start: 20px; }
+.meal-section[open] > summary { margin-bottom: 8px; }
