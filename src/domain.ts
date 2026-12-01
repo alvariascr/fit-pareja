@@ -50,9 +50,12 @@ export const tables = [...shared, ...personal]
 export const emptyRows = (): Rows => ({ plans: [], meals: [], recipes: [], shopping: [], receipts: [], pantry_stock: [], pantry_movements: [], settings: [], workouts: [], profiles: [], portions: [], activity_checks: [], exercise_logs: [], cardio: [], measurements: [] })
 export const defaultSettings: Settings = { time: '16:30', meat: 15000, produce: 10000, preferences: 'Pechuga entera de pollo, res molida, cerdo, tilapia congelada, atún, huevos, arroz, frijoles, garbanzos, pasta, plátano maduro, tortillas de maíz, leche entera, avena, banano, papaya, fruta de temporada, chayote, zanahoria, vainica, tomate, repollo, pepino, lechuga, cebolla, chile dulce y aguacate.', equipment: 'Pesa rusa de 40 lb, barra, dos discos de 10 kg aprox., aro y cuadro de pilates.' }
 export const defaultProfile = (name: string): Profile => ({ name, goals: '', restrictions: '', approved: [] })
+export function formatMinutes(minutes: number) {
+  const seconds = Math.round(minutes * 60)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
 export function pace({ km, minutes }: Cardio) {
-  const sec = Math.round(minutes * 60 / km)
-  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+  return formatMinutes(minutes / km)
 }
 export function calories(entry: Cardio) {
   const met = { Caminata: 3.5, Trote: 7, Combinado: 5 }[entry.mode]

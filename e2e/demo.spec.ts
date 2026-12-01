@@ -38,9 +38,12 @@ test('la demo móvil guarda el menú personal, las compras y el historial', asyn
 
   await page.getByRole('button', { name:'Cardio', exact:true }).click()
   await page.getByLabel('Distancia (km)').fill('5')
-  await page.getByLabel('Tiempo (min)').fill('32')
   await page.getByRole('button', { name:'Guardar sesión' }).click()
-  await expect(page.getByText(/6:24 min\/km/)).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('duración entre 1 segundo y 24 horas')
+  await page.getByLabel('Minutos', { exact:true }).fill('32')
+  await page.getByLabel('Segundos', { exact:true }).fill('37')
+  await page.getByRole('button', { name:'Guardar sesión' }).click()
+  await expect(page.getByText(/32:37 min · 6:31 min\/km/)).toBeVisible()
 
   await page.getByRole('button', { name:'Progreso', exact:true }).click()
   await expect(page.getByRole('img', { name:'Evolución de Peso (kg)' })).toBeVisible()

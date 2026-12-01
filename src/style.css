@@ -112,6 +112,9 @@ fieldset { padding: 8px 0; min-width: 0; }
 legend { font-weight: 700; }
 .form-grid { display: grid; gap: 13px; align-items: end; }
 .form-grid .button { justify-self: start; }
+.cardio-duration { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; padding: 0; }
+.cardio-duration legend { margin-bottom: 4px; }
+.cardio-duration .notice { grid-column: 1 / -1; }
 .item, .product { display: grid; gap: 10px; border-radius: 15px; padding: 13px; background: var(--soft); min-width: 0; }
 .portion { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; align-items: end; gap: 7px; }
 .check { display: flex; align-items: center; min-height: 34px; gap: 7px; cursor: pointer; }

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ClipboardList, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
-import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, slots, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
+import { calories, categories, dateKey, dayIndex, formatMinutes, measures, money, niceDate, pace, slots, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
 import { groceries, library } from './catalog'
 import { Field, LineChart, Panel, Pose, Timer } from './ui'
 import type { Workspace } from './workspace'
@@ -161,25 +161,37 @@ export function Shopping({ w }: { w: Workspace }) {
 }
 
 export function CardioScreen({ w }: { w: Workspace }) {
+  const [durationError, setDurationError] = useState('')
   const entries = w.rows.cardio.filter(row => row.scope === w.user && row.data.date >= w.week && row.data.date <= w.weekEnd).sort((a,b) => b.data.date.localeCompare(a.data.date))
   return <>
     <Panel title="Registrar cardio" description="Registra tu sesión y consulta el ritmo promedio por kilómetro.">
       <form className="form-grid" onSubmit={async event => {
         const form = event.currentTarget
         const data = values(event)
-        if (await w.save('cardio', crypto.randomUUID(), { date:string(data,'date'), mode:string(data,'mode') as Cardio['mode'], km:Number(data.get('km')), minutes:Number(data.get('minutes')), weight:Number(data.get('weight')) || undefined })) form.reset()
+        const seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
+        if (seconds < 1 || seconds > 86400) {
+          setDurationError('Ingresa una duración entre 1 segundo y 24 horas.')
+          return
+        }
+        setDurationError('')
+        if (await w.save('cardio', crypto.randomUUID(), { date:string(data,'date'), mode:string(data,'mode') as Cardio['mode'], km:Number(data.get('km')), minutes:seconds / 60, weight:Number(data.get('weight')) || undefined })) form.reset()
       }}>
         <Field label="Fecha"><input type="date" name="date" required defaultValue={dateKey()} max={dateKey()}/></Field>
         <Field label="Modalidad"><select name="mode"><option>Caminata</option><option>Trote</option><option>Combinado</option></select></Field>
         <Field label="Distancia (km)"><input name="km" type="number" min="0.01" max="100" step="0.01" required/></Field>
-        <Field label="Tiempo (min)"><input name="minutes" type="number" min="0.1" max="1440" step="0.1" required/></Field>
+        <fieldset className="cardio-duration" onChange={() => setDurationError('')}>
+          <legend>Duración</legend>
+          <Field label="Minutos"><input name="minutes" type="number" inputMode="numeric" min="0" max="1440" step="1" placeholder="0"/></Field>
+          <Field label="Segundos"><input name="seconds" type="number" inputMode="numeric" min="0" max="59" step="1" placeholder="0"/></Field>
+          {durationError && <p role="alert" className="notice">{durationError}</p>}
+        </fieldset>
         <Field label="Peso para estimación (kg, opcional)"><input name="weight" type="number" min="1" max="500" step="0.1"/></Field>
         <button className="button">Guardar sesión</button>
       </form>
     </Panel>
     <Panel title="Historial de la semana" description={entries.reduce((total, row) => total + row.data.km, 0).toFixed(2) + ' km registrados'}>
       {entries.map(({ id, data }) => <article className="list-row" key={id}>
-        <div><strong>{data.mode} · {data.km} km</strong><p>{niceDate(data.date)} · {data.minutes} min · {pace(data)} min/km</p>{calories(data) !== null && <p className="muted">Estimación orientativa · {calories(data)} kcal</p>}</div>
+        <div><strong>{data.mode} · {data.km} km</strong><p>{niceDate(data.date)} · {formatMinutes(data.minutes)} min · {pace(data)} min/km</p>{calories(data) !== null && <p className="muted">Estimación orientativa · {calories(data)} kcal</p>}</div>
         <button className="icon danger" aria-label="Eliminar registro de cardio" onClick={() => void w.remove('cardio', id)}><Trash2 size={18}/></button>
       </article>)}
       {!entries.length && <p className="muted">Aún no hay sesiones en esta semana.</p>}
