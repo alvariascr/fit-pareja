@@ -35,12 +35,11 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   }
   const workout = (day: number) => own('workouts', addDays(week, day)) ?? templateWorkout(template, day)
   const profile = own('profiles', 'profile') ?? defaultProfile('Mi perfil')
-  const ids = checklist(template, week, profile, workout)
+  const ids = checklist(template, week, workout)
   const done = (id: string) => own('activity_checks', id)?.done ?? false
   const partnerId = demoUsers.find(person => person.id !== user)?.id
   const partnerProfile = couple === 'demo' ? rows.profiles.find(row => row.scope === partnerId)?.data : undefined
-  const partnerIds = checklist(template, week, undefined, workout)
-  const partnerDone = couple === 'demo' ? rows.activity_checks.filter(row => row.scope === partnerId && partnerIds.includes(row.id) && row.data.done).length : store.otherDone
+  const partnerDone = couple === 'demo' ? rows.activity_checks.filter(row => row.scope === partnerId && ids.includes(row.id) && row.data.done).length : store.otherDone
   const receipts = rows.receipts.filter(row => row.scope === couple)
   const stock = rows.pantry_stock.filter(row => row.scope === couple)
   const lots = getLots(receipts, stock, rows.pantry_movements.filter(row => row.scope === couple))
@@ -49,6 +48,7 @@ export function workspace(store: Storage, user: string, couple: string | null, w
   return {
     rows, user, couple, week, weekEnd, date, seats, own, save, saveMany, update, remove, done, receipts, stock, lots,
     mark: (id: string, value: boolean) => save('activity_checks', id, { done: value, week }),
+    skipExercise: (id: string, skipped: boolean) => save('activity_checks', id, { done:false, week, skipped }),
     meal: (day: number, slot: number) => mealPlan(day, slot).recipe,
     mealPlan, mealName,
     workout,
@@ -58,9 +58,9 @@ export function workspace(store: Storage, user: string, couple: string | null, w
     settings: own('settings', 'current') ?? defaultSettings,
     ownDone: ids.filter(done).length,
     partnerName: partnerProfile?.name ?? store.partnerName ?? 'Mi pareja',
-    partnerDone: partnerDone === null ? null : Math.min(partnerIds.length, partnerDone),
-    partnerTotal: partnerIds.length,
-    total: partnerIds.length,
+    partnerDone: partnerDone === null ? null : Math.min(ids.length, partnerDone),
+    partnerTotal: ids.length,
+    total: ids.length,
     exportData: () => Object.fromEntries([
       ...personal.map(table => [table, rows[table].filter(row => row.scope === user)]),
       ...shared.map(table => [table, rows[table].filter(row => row.scope === couple)]),

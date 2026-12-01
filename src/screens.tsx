@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ClipboardList, Plus, ShoppingBasket, Trash2 } from 'lucide-react'
-import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, slots, eligible, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
+import { calories, categories, dateKey, dayIndex, measures, money, niceDate, pace, slots, type Cardio, type Measurement, type Metric, type Product, type Row, type Settings } from './domain'
 import { groceries, library } from './catalog'
 import { Field, LineChart, Panel, Pose, Timer } from './ui'
 import type { Workspace } from './workspace'
@@ -41,21 +41,20 @@ export function Food({ w, openShop }: { w: Workspace; openShop: () => void }) {
 
 export function Training({ w, joint }: { w: Workspace; joint: boolean }) {
   const workout = w.workout(dayIndex(w.date))
-  const exercises = eligible(workout.exercises, w.profile)
-  const restricted = Boolean(w.profile.restrictions.trim())
+  const { exercises } = workout
   return <>
     <Panel title={workout.title} description={w.profile.name + ' · ' + (workout.exercises.length ? w.settings.time + ' · 20–30 min · Fuerza' : 'Día de descanso.')}>
-      {joint && <p className="muted">Entrenen juntos. Cada persona ve los ejercicios disponibles para su perfil y registra su avance desde su cuenta.</p>}
-      {restricted && <p className="notice">Solo se muestran ejercicios de tu lista autorizada. Las variantes también requieren autorización.</p>}
-      {workout.exercises.length > 0 && !exercises.length && <p>Agrega en Configuración únicamente los ejercicios autorizados para tu condición.</p>}
-      <div className="cards">{exercises.map(exercise => {
-        const id = w.date + ':workout:' + workout.exercises.indexOf(exercise)
+      {joint && <p className="muted">La rutina es compartida. Cada persona registra su avance desde su cuenta.</p>}
+      <div className="cards">{exercises.map((exercise, index) => {
+        const id = w.date + ':workout:' + index
+        const done = w.done(id)
+        const skipped = !done && w.own('activity_checks', id)?.skipped === true
         const log = w.own('exercise_logs', id)
         return <article className="item exercise" key={id}>
           <Pose exercise={exercise}/>
           <div><h3>{exercise.name}</h3><p>{exercise.sets} series · {exercise.reps} repeticiones</p><p className="muted">{exercise.load}</p>
-          {!restricted && <details><summary>Opción de bajo impacto</summary><p>{exercise.alternative}</p></details>}
-          <details><summary>Mi registro de series y carga</summary>
+          {exercise.alternative.trim() && <details><summary>Opción de bajo impacto</summary><p>{exercise.alternative}</p></details>}
+          {(!skipped || log) && <details><summary>Mi registro de series y carga</summary>
           <form className="exercise-log" key={w.user + JSON.stringify(log)} onSubmit={event => {
             const data = values(event)
             void w.save('exercise_logs', id, { sets: Number(data.get('sets')), reps: string(data, 'reps'), load: string(data, 'load') })
@@ -64,8 +63,14 @@ export function Training({ w, joint }: { w: Workspace; joint: boolean }) {
             <Field label="Repeticiones"><input name="reps" required maxLength={40} defaultValue={log?.reps ?? exercise.reps}/></Field>
             <Field label="Carga utilizada"><input name="load" maxLength={80} defaultValue={log?.load ?? ''}/></Field>
             <button className="button secondary">Guardar registro</button>
-          </form></details>
-          <label className="check"><input type="checkbox" checked={w.done(id)} onChange={event => void w.mark(id, event.target.checked)}/> Completado</label></div>
+          </form></details>}
+          {skipped ? <div className="actions">
+            <span className="muted">Omitido</span>
+            <button className="button secondary" onClick={() => void w.skipExercise(id, false)}>Deshacer omisión</button>
+          </div> : <>
+            <label className="check"><input type="checkbox" checked={done} onChange={event => void w.mark(id, event.target.checked)}/> Completado</label>
+            {!done && !log && <button className="button secondary" onClick={() => void w.skipExercise(id, true)}>Omitir ejercicio</button>}
+          </>}</div>
         </article>
       })}</div>
       {exercises.length > 0 && <p className="muted">Si tienes autorización y lo toleras, puedes complementar con caminata o trote de hasta 5 km.</p>}
@@ -216,7 +221,7 @@ export function ProgressScreen({ w }: { w: Workspace }) {
   </>
 }
 
-export function SettingsScreen({ w, exerciseNames }: { w: Workspace; exerciseNames: string[] }) {
+export function SettingsScreen({ w }: { w: Workspace }) {
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(w.exportData(), null, 2)], { type: 'application/json' }))
     const anchor = document.createElement('a')
@@ -231,12 +236,11 @@ export function SettingsScreen({ w, exerciseNames }: { w: Workspace; exerciseNam
         const data = values(event)
         const name = string(data,'name')
         if (!name) return
-        void w.save('profiles', 'profile', { name, goals:string(data,'goals'), restrictions:string(data,'restrictions'), approved:data.getAll('approved').map(String) })
+        void w.save('profiles', 'profile', { ...w.profile, name, goals:string(data,'goals'), restrictions:string(data,'restrictions') })
       }}>
         <Field label="Nombre"><input name="name" required maxLength={60} defaultValue={w.profile.name}/></Field>
         <Field label="Objetivo personal"><textarea name="goals" maxLength={500} defaultValue={w.profile.goals}/></Field>
         <Field label="Restricciones físicas"><textarea name="restrictions" maxLength={500} defaultValue={w.profile.restrictions}/></Field>
-        <fieldset><legend>Ejercicios autorizados si tienes restricciones</legend>{exerciseNames.map(name => <label key={name} className="check"><input name="approved" type="checkbox" value={name} defaultChecked={w.profile.approved.includes(name)}/> {name}</label>)}</fieldset>
         <button className="button">Guardar perfil</button>
       </form>
     </Panel>

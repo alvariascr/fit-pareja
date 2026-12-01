@@ -7,7 +7,7 @@ FIT Pareja organiza alimentación, ejercicio, compras y seguimiento individual d
 | Inicio | Fecha de Costa Rica, menú, rutina, pendientes, avance individual y agregado de la pareja, acceso a compras. |
 | Alimentación | Cinco comidas diarias, sustitución con recetas del catálogo, porciones privadas en tazas, unidades o palmas y cumplimiento individual. Las recetas permiten generar la lista semanal con cantidades de referencia para dos personas. |
 | Entrenamiento | Dos semanas alternas con cinco sesiones distintas por semana y descanso en fines de semana. Hora inicial 16:30, fuerza de 20 a 30 minutos, ilustraciones originales, registro personal de series, repeticiones y carga, temporizador y variantes de bajo impacto. |
-| Restricciones | Si un perfil registra una restricción, solo se muestran los ejercicios que la persona agregó a su lista de autorizados. |
+| Restricciones | Los antecedentes físicos se mantienen en el perfil privado. La rutina se muestra completa y cada persona puede omitir ejercicios. |
 | Cardio | Caminata, trote o combinado, distancia, duración, ritmo, estimación orientativa opcional según modalidad y peso ingresado e historial personal por semana. |
 | Compras | Productos compartidos, cantidades, compras, precios reales, historial semanal y presupuestos iniciales de ₡15.000 en carnes y ₡10.000 en frutas y vegetales. La despensa va por separado. |
 | Progreso | Peso, estatura, cintura, cadera y muslos, gráficas, historial y registro personal de sensaciones, rendimiento y molestias. El peso por sí solo no mide la grasa corporal. |

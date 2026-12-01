@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checklist, groceries, templateMeal, templateWorkout } from '../src/catalog'
-import { calories, dateKey, eligible, monday, pace, shoppingTotals } from '../src/domain'
+import { calories, dateKey, monday, pace, shoppingTotals } from '../src/domain'
 
 describe('plan semanal y registros', () => {
   it('calcula fechas en Costa Rica al cruzar medianoche UTC', () => {
@@ -20,14 +20,11 @@ describe('plan semanal y registros', () => {
     expect(products.find(row => row.name === 'Huevos')?.quantity).toBe(4)
     expect(shoppingTotals(products.map(product => ({ ...product, price: 1600, bought: product.name === 'Tilapia congelada' })))).toEqual({ Carnes: 1600, 'Frutas y vegetales': 0, Despensa: 0 })
   })
-  it('filtra los ejercicios a la lista autorizada cuando hay restricciones', () => {
-    const exercises = templateWorkout(0,0).exercises
-    expect(eligible(exercises, { name:'Ejemplo', goals:'', restrictions:'Restricción ficticia', approved:[exercises[0].name] })).toEqual([exercises[0]])
+  it('conserva los identificadores de todos los ejercicios en orden de rutina', () => {
     const week = '2026-11-23'
-    expect(checklist(0, week)).toHaveLength(50)
-    const limited = checklist(0, week, { name:'Ejemplo', goals:'', restrictions:'Restricción ficticia', approved:[exercises[1].name] })
-    expect(limited.filter(id => id.startsWith(week + ':workout'))).toEqual([week + ':workout:1'])
-    expect(limited).toHaveLength(38)
+    const ids = checklist(0, week)
+    expect(ids).toHaveLength(50)
+    expect(ids.filter(id => id.startsWith(week + ':workout'))).toEqual([0,1,2].map(index => week + ':workout:' + index))
   })
   it('redondea el ritmo sin producir segundos igual a sesenta', () => {
     expect(pace({ date:'', km:5, minutes:29.99, mode:'Trote' })).toBe('6:00')

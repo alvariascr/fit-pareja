@@ -36,7 +36,7 @@ export type Data = {
   settings: Settings
   profiles: Profile
   portions: { amount: number; unit: string; planned?: MealIngredient[]; intake?: MealIntake }
-  activity_checks: { done: boolean; week: string }
+  activity_checks: { done: boolean; week: string; skipped?: boolean }
   exercise_logs: { sets: number; reps: string; load: string }
   cardio: Cardio
   measurements: Measurement
@@ -60,7 +60,4 @@ export function calories(entry: Cardio) {
 }
 export function shoppingTotals(products: Product[]) {
   return Object.fromEntries(categories.map(category => [category, products.filter(p => p.bought && p.category === category).reduce((sum, p) => sum + p.price, 0)])) as Record<Category, number>
-}
-export function eligible(exercises: Exercise[], profile: Profile) {
-  return profile.restrictions.trim() ? exercises.filter(exercise => profile.approved.includes(exercise.name)) : exercises
 }

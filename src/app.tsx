@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Activity, CalendarDays, ChevronLeft, ChevronRight, CircleUserRound, Dumbbell, Footprints, HeartPulse, House, LogOut, Moon, Plus, Settings, ShoppingBasket, Sun, Utensils } from 'lucide-react'
 import { dateKey, addDays, dayIndex, days, demoUsers, monday, niceDate, slots, templateForWeek } from './domain'
-import { exerciseNames } from './catalog'
 import { getSessionId, supabase, useStorage } from './storage'
 import { workspace, type Workspace } from './workspace'
 import { Login, Pairing, useAuth, useMembership } from './auth'
@@ -181,7 +180,7 @@ function Dashboard({ user, couple, seats, sessionId, pairing, demoProfile }: { u
       {store.ready && active === 'cardio' && view === 'own' && <CardioScreen key={user} w={w}/>}
       {store.ready && active === 'shopping' && <Shopping key={week} w={w}/>}
       {store.ready && active === 'progress' && view === 'own' && <ProgressScreen key={user} w={w}/>}
-      {store.ready && active === 'settings' && view === 'own' && <SettingsScreen w={w} exerciseNames={exerciseNames}/>}
+      {store.ready && active === 'settings' && view === 'own' && <SettingsScreen w={w}/>}
     </main>
   </div>
 }

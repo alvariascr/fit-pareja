@@ -121,11 +121,20 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await expect(b.getByLabel('Objetivo personal')).toHaveCount(0)
     await b.getByRole('button',{name:'Volver a mi perfil'}).click()
     await expect(b.getByLabel('Objetivo personal')).toHaveValue('')
+    await b.getByLabel('Restricciones físicas').fill('Antecedente ficticio privado')
+    await b.getByRole('button', { name:'Guardar perfil' }).click()
+    await b.getByRole('button', { name:'Inicio', exact:true }).click()
+    await b.getByRole('button', { name:'Ajustes', exact:true }).click()
+    await expect(b.getByLabel('Restricciones físicas')).toHaveValue('Antecedente ficticio privado')
+    await b.reload()
+    await b.getByRole('button', { name:'Ajustes', exact:true }).click()
+    await expect(b.getByLabel('Restricciones físicas')).toHaveValue('Antecedente ficticio privado')
     for (const page of [a, b]) {
       await page.getByRole('button', { name:'Fuerza', exact:true }).click()
       await expect(page.getByLabel('Vista de perfil')).toHaveValue('joint')
       await page.getByRole('button', { name:/^Lunes /i }).click()
       await expect(page.getByRole('heading', { name:'Fuerza de cuerpo completo' })).toBeVisible()
+      await expect(page.locator('article.exercise')).toHaveCount(3)
       await expect(page.getByRole('heading', { name:'Registros privados' })).toHaveCount(0)
     }
     const firstExercise = (page: Page) => page.locator('article.exercise').first().getByRole('checkbox', { name:'Completado' })
@@ -185,7 +194,10 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     const planMonday = await b.getByRole('button', { name:/^Lunes / }).getAttribute('aria-label')
     const workout = {
       date:planDate?.slice(-10), title:'Rutina de hoy importada',
-      exercises:[{ name:'Sentadilla a silla', sets:2, reps:'8', load:'Peso corporal', alternative:'', illustration:'squat' }],
+      exercises:[
+        { name:'Sentadilla a silla', sets:2, reps:'8', load:'Peso corporal', alternative:'Sentarse y levantarse con apoyo', illustration:'squat' },
+        { name:'Flexiones en pared', sets:2, reps:'8', load:'Peso corporal', alternative:'', illustration:'push' },
+      ],
     }
     await b.getByRole('button', { name:'Ajustes', exact:true }).click()
     await b.getByText('Importar plan semanal', { exact:true }).click()
@@ -203,8 +215,27 @@ test('dos sesiones independientes se vinculan y comparten compras y avance', asy
     await meal(b).getByText('Mi porción planificada', { exact:true }).click()
     await expect(meal(b).getByText('Avena · 1/3 CUP')).toBeVisible()
     await expect(meal(b).getByText('Consumo real · Consumida')).toBeVisible()
-    await a.getByRole('button', { name:'Fuerza', exact:true }).click()
-    await expect(a.getByRole('heading', { name:workout.title })).toBeVisible({ timeout:15000 })
+    for (const page of [a,b]) {
+      await page.getByRole('button', { name:'Fuerza', exact:true }).click()
+      await expect(page.getByRole('heading', { name:workout.title })).toBeVisible({ timeout:15000 })
+      await expect(page.locator('article.exercise')).toHaveCount(2)
+      await expect(page.getByText('Opción de bajo impacto', { exact:true })).toBeVisible()
+    }
+    const wallPush = (page: Page) => page.locator('article.exercise').filter({ has:page.getByRole('heading', { name:'Flexiones en pared' }) })
+    await wallPush(b).getByRole('button', { name:'Omitir ejercicio' }).click()
+    await expect(wallPush(b).getByText('Omitido', { exact:true })).toBeVisible()
+    await b.reload()
+    await b.getByRole('button', { name:'Fuerza', exact:true }).click()
+    await expect(wallPush(b).getByText('Omitido', { exact:true })).toBeVisible()
+    await expect(wallPush(a).getByRole('checkbox', { name:'Completado' })).toBeEnabled()
+    await wallPush(b).getByRole('button', { name:'Deshacer omisión' }).click()
+    await expect(wallPush(b).getByRole('checkbox', { name:'Completado' })).toBeEnabled()
+    await wallPush(a).getByText('Mi registro de series y carga', { exact:true }).click()
+    await wallPush(a).getByLabel('Carga utilizada').fill('Registro ficticio')
+    await wallPush(a).getByRole('button', { name:'Guardar registro' }).click()
+    await expect(wallPush(a).getByRole('button', { name:'Omitir ejercicio' })).toHaveCount(0)
+    await wallPush(b).getByText('Mi registro de series y carga', { exact:true }).click()
+    await expect(wallPush(b).getByLabel('Carga utilizada')).toHaveValue('')
     await firstExercise(a).click()
     await expect(firstExercise(a)).toBeChecked()
     await b.getByRole('button', { name:'Ajustes', exact:true }).click()
