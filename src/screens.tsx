@@ -162,31 +162,49 @@ export function Shopping({ w }: { w: Workspace }) {
 
 export function CardioScreen({ w }: { w: Workspace }) {
   const [durationError, setDurationError] = useState('')
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | null>(null)
   const entries = w.rows.cardio.filter(row => row.scope === w.user && row.data.date >= w.week && row.data.date <= w.weekEnd).sort((a,b) => b.data.date.localeCompare(a.data.date))
   return <>
     <Panel title="Registrar cardio" description="Registra tu sesión y consulta el ritmo promedio por kilómetro.">
-      <form className="form-grid" onSubmit={async event => {
+      <form onInput={() => { if (saveStatus === 'saved') setSaveStatus(null) }} onSubmit={async event => {
         const form = event.currentTarget
         const data = values(event)
+        if (saveStatus === 'saving') return
         const seconds = Number(data.get('minutes')) * 60 + Number(data.get('seconds'))
         if (seconds < 1 || seconds > 86400) {
           setDurationError('Ingresa una duración entre 1 segundo y 24 horas.')
           return
         }
         setDurationError('')
-        if (await w.save('cardio', crypto.randomUUID(), { date:string(data,'date'), mode:string(data,'mode') as Cardio['mode'], km:Number(data.get('km')), minutes:seconds / 60, weight:Number(data.get('weight')) || undefined })) form.reset()
+        setSaveStatus('saving')
+        try {
+          if (await w.save('cardio', crypto.randomUUID(), { date:string(data,'date'), mode:string(data,'mode') as Cardio['mode'], km:Number(data.get('km')), minutes:seconds / 60, weight:Number(data.get('weight')) || undefined })) {
+            form.reset()
+            setSaveStatus('saved')
+          } else {
+            setSaveStatus(null)
+          }
+        } catch {
+          setSaveStatus(null)
+          setDurationError('No se pudo guardar la sesión. Inténtalo de nuevo.')
+        }
       }}>
-        <Field label="Fecha"><input type="date" name="date" required defaultValue={dateKey()} max={dateKey()}/></Field>
-        <Field label="Modalidad"><select name="mode"><option>Caminata</option><option>Trote</option><option>Combinado</option></select></Field>
-        <Field label="Distancia (km)"><input name="km" type="number" min="0.01" max="100" step="0.01" required/></Field>
-        <fieldset className="cardio-duration" onChange={() => setDurationError('')}>
-          <legend>Duración</legend>
-          <Field label="Minutos"><input name="minutes" type="number" inputMode="numeric" min="0" max="1440" step="1" placeholder="0"/></Field>
-          <Field label="Segundos"><input name="seconds" type="number" inputMode="numeric" min="0" max="59" step="1" placeholder="0"/></Field>
-          {durationError && <p role="alert" className="notice">{durationError}</p>}
+        <fieldset className="form-grid cardio-form-fields" disabled={saveStatus === 'saving'} aria-label="Datos de la sesión">
+          <Field label="Fecha"><input type="date" name="date" required defaultValue={dateKey()} max={dateKey()}/></Field>
+          <Field label="Modalidad"><select name="mode"><option>Caminata</option><option>Trote</option><option>Combinado</option></select></Field>
+          <Field label="Distancia (km)"><input name="km" type="number" min="0.01" max="100" step="0.01" required/></Field>
+          <fieldset className="cardio-duration" onChange={() => setDurationError('')}>
+            <legend>Duración</legend>
+            <Field label="Minutos"><input name="minutes" type="number" inputMode="numeric" min="0" max="1440" step="1" placeholder="0"/></Field>
+            <Field label="Segundos"><input name="seconds" type="number" inputMode="numeric" min="0" max="59" step="1" placeholder="0"/></Field>
+            {durationError && <p role="alert" className="notice">{durationError}</p>}
+          </fieldset>
+          <Field label="Peso para estimación (kg, opcional)"><input name="weight" type="number" min="1" max="500" step="0.1"/></Field>
+          <div className="actions">
+            <button className="button">{saveStatus === 'saving' ? 'Guardando…' : 'Guardar sesión'}</button>
+            <span role="status">{saveStatus === 'saving' ? 'Guardando sesión…' : saveStatus === 'saved' ? 'Sesión guardada' : ''}</span>
+          </div>
         </fieldset>
-        <Field label="Peso para estimación (kg, opcional)"><input name="weight" type="number" min="1" max="500" step="0.1"/></Field>
-        <button className="button">Guardar sesión</button>
       </form>
     </Panel>
     <Panel title="Historial de la semana" description={entries.reduce((total, row) => total + row.data.km, 0).toFixed(2) + ' km registrados'}>

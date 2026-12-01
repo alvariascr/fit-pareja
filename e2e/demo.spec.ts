@@ -43,6 +43,7 @@ test('la demo móvil guarda el menú personal, las compras y el historial', asyn
   await page.getByLabel('Minutos', { exact:true }).fill('32')
   await page.getByLabel('Segundos', { exact:true }).fill('37')
   await page.getByRole('button', { name:'Guardar sesión' }).click()
+  await expect(page.getByRole('status').filter({ hasText:'Sesión guardada' })).toBeVisible()
   await expect(page.getByText(/32:37 min · 6:31 min\/km/)).toBeVisible()
 
   await page.getByRole('button', { name:'Progreso', exact:true }).click()
